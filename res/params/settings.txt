@@ -1,6 +1,7 @@
-file: default_2026-07-09-17-06-24_93ec2b7.zst
-date: 2026-07-09T17:06:24+02:00
-commit: 93ec2b7ea7ffff25d429cb387c2e6194aa7adb84
-final error: 0.02216095292494174
+file: default_2026-12-22-23-53-39_7adba2a_20889b9bf628.zst
+sha256: 20889b9bf62836781b5c01cf9be810651fd952bb1aea74d62c0f6fc7ed7a4a84
+date: 2026-12-22T23:53:39+01:00
+commit: 7adba2aa96f199529bbc7c8347c2e5f0c791533c
+final error: 0.02142734688404026
 datasets:
-  res/data/datagen_2026-07-09-01-22-32_9706a9f
+  res/data/datagen_2026-12-22-22-06-19_dcaafc6
