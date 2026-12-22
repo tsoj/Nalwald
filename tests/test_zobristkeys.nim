@@ -49,7 +49,7 @@ func searchPosPerft(searchPos: SearchPos, depth: int): int64 =
     return 1
   for move in searchPos.pos.legalMoves:
     let newSearchPos = searchPos.doMove(move)
-    doAssert newSearchPos.key == newSearchPos.pos.zobristKey
+    doAssert newSearchPos.zobristKey == newSearchPos.pos.zobristKey
     result += newSearchPos.searchPosPerft(depth - 1)
 
 suite "SearchPos Tests":

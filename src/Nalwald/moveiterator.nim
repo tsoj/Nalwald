@@ -20,11 +20,11 @@ iterator treeSearchMoveIterator*(
   if pos.isPseudoLegal(hashMove):
     yield (pos.doMove(hashMove), hashMove)
 
-  var moveList: OrderedMoveList[192]
+  var moveList: OrderedMoveList[320]
 
   template yieldOrderedMoves(generate, scoreMove: untyped): untyped =
     moveList.numMoves = pos.generate(moveList.moves)
-    doAssert moveList.moves.len > moveList.numMoves
+    doAssert moveList.moves.len > moveList.numMoves, pos.fen
 
     for i in 0 ..< moveList.numMoves:
       moveList.scores[i] = scoreMove(moveList.moves[i])
@@ -41,10 +41,10 @@ iterator treeSearchMoveIterator*(
       if move == hashMove:
         continue
 
-      let newPos = pos.doMove move
-
-      if newPos.inCheck(pos.pos.us):
+      if pos.leavesKingInCheck(move):
         continue
+
+      let newPos = pos.doMove move
 
       yield (newPos, move)
 
