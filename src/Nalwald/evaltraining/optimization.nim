@@ -46,6 +46,10 @@ when isMainModule:
 
   let startTime = now()
 
+  # Check this now instead of only finding out after the training
+  if fileSha256(getAppFilename()) == "":
+    quit "No SHA-256 tool found (tried sha256sum, shasum, and certutil)"
+
   # Datasets are given as "dir" or "dir=scoreTargetWeight" command line
   # params. Without params, all datasets in res/data/ are used.
   var data: seq[Entry]
@@ -72,17 +76,26 @@ when isMainModule:
 
   const epDir = "res/params/"
   let
-    epFileName =
-      &"""default_{startTime.format("yyyy-MM-dd-HH-mm-ss")}_{versionOrId()}.zst"""
-    epFilePath = epDir & epFileName
+    epFileBaseName =
+      &"""default_{startTime.format("yyyy-MM-dd-HH-mm-ss")}_{versionOrId()}"""
+    unhashedFilePath = epDir & epFileBaseName & ".zst"
 
+  # Save first and add the hash to the name afterwards, so that the trained params
+  # can't get lost if the hashing fails
   createDir epDir
-  writeFile epFilePath, ep.toString
-  echo "Wrote to: ", epFilePath
+  writeFile unhashedFilePath, ep.toString
+
+  let epHash = fileSha256(unhashedFilePath)
+  doAssert epHash != "", "Couldn't compute the SHA-256 of " & unhashedFilePath
+
+  let epFileName = &"{epFileBaseName}_{epHash[0 ..< 12]}.zst"
+  moveFile unhashedFilePath, epDir & epFileName
+  echo "Wrote to: ", epDir & epFileName
 
   const settingsFileName = epDir & "settings.txt"
   let settingsContent = &"""
 file: {epFileName}
+sha256: {epHash}
 date: {startTime}
 commit: {commitHash()}
 final error: {finalError}

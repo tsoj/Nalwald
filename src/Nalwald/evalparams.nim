@@ -1,4 +1,4 @@
-import std/[os, math, strutils]
+import std/[os, osproc, math, strutils, compilesettings]
 
 import zstd/[compress, decompress]
 
@@ -85,39 +85,101 @@ proc toEvalParameters*(s: string): EvalParameters =
     raise newException(ValueError, "Incompatible params format")
   uncompressed.toEvalParametersFromUncompressed()
 
-const evalFile {.strdefine.} = ""
+const
+  evalFile {.strdefine.} = ""
+  # Allows building without a params file (using all-zero params instead)
+  allowEmptyEval {.booldefine.} = false
+  projectDir = currentSourcePath().parentDir & "/../../"
 
-const resolvedEvalFile = block:
-  var f = evalFile
-  if f == "":
+func inProjectDir(path: string): string =
+  if path.isAbsolute:
+    path
+  else:
+    projectDir & path
+
+proc missingEvalFile(msg: string) {.compileTime.} =
+  if allowEmptyEval:
+    echo "WARNING! ", msg
+  else:
+    doAssert false, msg & " (use -d:allowEmptyEval to build with all-zero eval params)"
+
+proc fileSha256*(path: string): string =
+  ## Uses the hash tool of the operating system, since hashing the params file in
+  ## the Nim VM is too slow. Works at compile time and at runtime.
+  ## Returns an empty string if no tool is available.
+  let file = path.quoteShell
+  for command in [
+    "sha256sum " & file, # Linux
+    "shasum -a 256 " & file, # macOS
+    "certutil -hashfile " & file & " SHA256", # Windows
+  ]:
+    var
+      output: string
+      exitCode: int
+    when nimvm:
+      (output, exitCode) = gorgeEx(command)
+    else:
+      (output, exitCode) = execCmdEx(command)
+    if exitCode != 0:
+      continue
+    for line in output.splitLines:
+      # Old certutil versions put spaces between the bytes
+      for candidate in [line.split(' ')[0], line.replace(" ", "")]:
+        if candidate.len == 64 and candidate.allCharsInSet(HexDigits):
+          return candidate.toLowerAscii
+
+proc loadEvalFile(): string {.compileTime.} =
+  var
+    file = evalFile
+    expectedHash = ""
+
+  if file == "":
     # Look up the current eval params file in the settings file written by
     # the optimization program
     const
       paramsDir = "res/params/"
       settingsFile = paramsDir & "settings.txt"
-    if fileExists settingsFile:
-      # For some reason staticRead starts relative paths at the source file location
-      for line in staticRead("../../" & settingsFile).splitLines:
-        if line.startsWith "file:":
-          f = paramsDir & line.split(':', maxsplit = 1)[1].strip
-          break
-      if f == "":
-        echo "WARNING! No 'file:' entry found in ", settingsFile
-    else:
-      echo "WARNING! Couldn't find eval params settings file at ", settingsFile
-  f
+    if not fileExists settingsFile.inProjectDir:
+      missingEvalFile "Couldn't find eval params settings file at " & settingsFile
+      return ""
+    for line in staticRead(settingsFile.inProjectDir).splitLines:
+      if line.startsWith "file:":
+        file = paramsDir & line.split(':', maxsplit = 1)[1].strip
+      elif line.startsWith "sha256:":
+        expectedHash = line.split(':', maxsplit = 1)[1].strip.toLowerAscii
+    if file == "":
+      missingEvalFile "No 'file:' entry found in " & settingsFile
+      return ""
 
-const defaultEvalParametersString = block:
-  var s = ""
+  let path = file.inProjectDir
+  if not fileExists path:
+    missingEvalFile "Couldn't find eval params at " & file
+    return ""
 
-  if resolvedEvalFile != "" and fileExists resolvedEvalFile:
-    when resolvedEvalFile.isAbsolute:
-      s = staticRead(resolvedEvalFile)
+  # Settings files of older params don't contain a hash
+  if expectedHash != "":
+    let hash = path.fileSha256
+    if hash == "":
+      echo "WARNING! Couldn't compute the SHA-256 of ", file
     else:
-      s = staticRead("../../" & resolvedEvalFile)
-  elif resolvedEvalFile != "":
-    echo "WARNING! Couldn't find default eval params at ", resolvedEvalFile
-  s
+      doAssert hash == expectedHash,
+        "SHA-256 of " & file & " is " & hash & ", but settings.txt says " & expectedHash
+
+  staticRead(path)
+
+# Things like `nim check`, nimsuggest, or `nim doc` don't need the proper eval params
+const isBuild =
+  querySetting(SingleValueSetting.command).normalize in
+  ["c", "cc", "compile", "compiletoc", "cpp", "compiletocpp", "r"]
+
+const defaultEvalParametersString =
+  when isBuild:
+    loadEvalFile()
+  else:
+    ""
+
+doAssert allowEmptyEval or defaultEvalParametersString != "",
+  "Nalwald was built without eval params"
 
 let defaultEvalParametersData* = block:
   var ep = newEvalParameters()

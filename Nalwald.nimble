@@ -34,7 +34,8 @@ func collectParams(): tuple[compilerParam: string, programArgs: string] =
 
 task evaltrain, "Optimize evaluation parameters using datagen games":
   let (compilerParam, args) = collectParams()
-  exec "nim r " & compilerParam & " src/Nalwald/evaltraining/optimization.nim" & args
+  exec "nim r -d:allowEmptyEval " & compilerParam &
+    " src/Nalwald/evaltraining/optimization.nim" & args
 
 task datagen, "Play chess games and write them to PGNs":
   let (compilerParam, args) = collectParams()
