@@ -97,6 +97,7 @@ nimble datagen <targetGames> [numThreads]
 Trains the piece square tables on datagen games and writes the result to
 `res/params/default_<date>_<commit>_<hash>.zst`, where `<hash>` is the start of the file's SHA-256.
 The full hash is stored in `res/params/settings.txt`.
+During training, temporary files are written to `res/data/` (about 11 GB per million games).
 ```bash
 nimble evaltrain [dataset ...]
 ```

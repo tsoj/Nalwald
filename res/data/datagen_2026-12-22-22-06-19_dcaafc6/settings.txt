@@ -1,0 +1,12 @@
+git commit: dcaafc6dcaf4a5ae197e448669d1b2041404dd51
+compile date: 2026-12-22 21:05:54 (UTC)
+launch date: 2026-12-22 22:06:19
+threads: 16
+target games: 634945
+hard node limit: 20000
+soft node limit: 5000
+hash size: 16 MB (shared by both sides of a game, cleared between games)
+adjudication: none (games end by checkmate, stalemate, insufficient material, 50 move rule, threefold repetition)
+root opening position: rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1 (classical)
+opening random plies: 8
+score annotation: pawns from the perspective of the side to move
