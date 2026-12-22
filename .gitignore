@@ -4,7 +4,7 @@
 /nimbledeps
 /vendor
 /tests/Nalwald
-/res/data/
+/res/data/**/*.zst
 /res/params/*.zst
 res/old_data/
 /Nalwald
