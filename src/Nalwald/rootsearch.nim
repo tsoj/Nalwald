@@ -9,6 +9,9 @@ func lmrDepth(depth: Effort, moveCounter: int): Effort =
   let halfLife = 35.0
   (depth * halfLife) / (halfLife + moveCounter.float) - 1.0
 
+func nullMoveReduction(depth: Effort): Effort =
+  2.0 + depth / 3.0
+
 type SearchState = object
   externalStopFlag: ptr Atomic[bool]
   hashTable: ptr HashTable
@@ -106,6 +109,22 @@ func alphabeta(
 
   if depth <= 0.Effort:
     return position.quiesce(state, alpha = alpha, beta = beta, height = height)
+
+  let inCheck = position.inCheck(us)
+
+  # null move reduction
+  if height > 0 and (entry.isEmpty or entry.nodeType == cutNode) and not inCheck and
+      ((position[king] or position[pawn]) and position[us]) != position[us]:
+    let value = -position.doNullMove.alphabeta(
+      state,
+      alpha = -beta,
+      beta = nextAbove -beta,
+      depth = depth - nullMoveReduction(depth),
+      height = height + 1,
+    )
+
+    if value >= beta:
+      return value
 
   var
     alpha = alpha
