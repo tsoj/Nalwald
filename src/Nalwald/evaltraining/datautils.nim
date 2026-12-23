@@ -73,9 +73,9 @@ iterator rawEntries(game: Game, dataset: int): RawEntry =
         position = positions[i]
         (move, annotation) = game.annotatedMoves[i]
 
-      # Skip noisy positions where the played move is a capture or promotion.
-      if move.isTactical: # TODO: test if this helps
-        continue
+      # # Skip noisy positions where the played move is a capture or promotion.
+      # if move.isTactical: # TODO: test if this helps
+      #   continue
 
       yield RawEntry(
         position: if position.us == black: position.mirrorVertically else: position,
