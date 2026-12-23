@@ -5,6 +5,7 @@
 /vendor
 /tests/Nalwald
 /res/data/**/*.zst
+/res/data/tmp_*/
 /res/params/*.zst
 res/old_data/
 /Nalwald

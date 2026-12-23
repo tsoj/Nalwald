@@ -1,17 +1,19 @@
 import ../evalparams, ../eval, ../version, datautils, piecevaluecalc
 
-import std/[times, strformat, strutils, random, math, os]
+import std/[times, strformat, strutils, math, os]
 
 proc optimize(
     start: EvalParameters,
-    data: var seq[Entry],
+    data: TrainingData,
     maxNumEpochs = 30,
     startLr = 0.1,
     finalLr = 0.0002,
 ): (EvalParameters, float) =
   var solution = start
+  let errorSample = data.sample(1_000_000)
 
-  echo "starting error: ", fmt"{solution.error(data):>9.7f}", ", starting lr: ", startLr
+  echo "starting error: ",
+    fmt"{solution.error(errorSample):>9.7f}", ", starting lr: ", startLr
 
   let lrDecay = pow(finalLr / startLr, 1.0 / float(maxNumEpochs * data.len))
   doAssert startLr > finalLr,
@@ -23,14 +25,14 @@ proc optimize(
 
   for epoch in 1 .. maxNumEpochs:
     let startTime = now()
-    data.shuffle
 
-    for entry in data:
-      solution.addGradient(lr, entry.position, entry.outcome)
-      lr *= lrDecay
+    for entries in data.shuffledShards:
+      for entry in entries:
+        solution.addGradient(lr, entry.position, entry.outcome)
+        lr *= lrDecay
 
     let
-      error = solution.error(data[0 ..< min(data.len, 1_000_000)])
+      error = solution.error(errorSample)
       passedTime = now() - startTime
     echo fmt"Epoch {epoch}, error: {error:>9.7f}, lr: {lr:.3f}, time: {passedTime.inSeconds} s"
 
@@ -52,23 +54,23 @@ when isMainModule:
 
   # Datasets are given as "dir" or "dir=scoreTargetWeight" command line
   # params. Without params, all datasets in res/data/ are used.
-  var data: seq[Entry]
   var dataDirs = commandLineParams()
   if dataDirs.len == 0:
     for dir in walkDirs("res/data/datagen_*"):
       dataDirs.add dir
+
+  var data = initTrainingData(tmpDirPrefix = "res/data/tmp_training_")
   for param in dataDirs:
     let parts = param.split('=')
     case parts.len
     of 1:
-      data.loadDataDir parts[0]
+      data.addDataDir parts[0]
     of 2:
-      data.loadDataDir(parts[0], scoreTargetWeight = parts[1].parseFloat)
+      data.addDataDir(parts[0], scoreTargetWeight = parts[1].parseFloat)
     else:
       quit "Invalid dataset param: " & param
 
   doAssert data.len > 0, "No training data found"
-  data.shuffle
 
   echo "Total number of entries: ", data.len
 
@@ -107,7 +109,7 @@ datasets:
 
   const pieceValueFileName = "src/Nalwald/piecevalues.nim"
   let
-    pieceValueString = ep.pieceValuesAsString(data[0 ..< min(data.len, 10_000_000)])
+    pieceValueString = ep.pieceValuesAsString(data.sample(10_000_000))
     pieceValueFileContent = &"""
 import nimchess
 

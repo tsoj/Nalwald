@@ -14,6 +14,7 @@ const
   hardNodeLimit = 20_000
   softNodeLimit = 5_000
   datagenHashSizeMB = defaultHashSizeMB
+  settingsUpdateInterval = 1000 # games
 
 proc playGame(
     opening: Position,
@@ -121,13 +122,18 @@ proc datagen*(targetGames: int, numThreads: int) =
     raise newException(IOError, "Datagen output folder already exists: " & outDir)
   createDir outDir
 
-  writeFile(
-    outDir / "settings.txt",
-    &"""git commit: {commitHash()}
+  proc writeSettings(finishedGames: int) =
+    # Replace the file atomically, so that it is never incomplete if we get killed
+    const fileName = "settings.txt"
+    let tmpFileName = outDir / fileName & ".tmp"
+    writeFile(
+      tmpFileName,
+      &"""git commit: {commitHash()}
 compile date: {compileDate()}
 launch date: {launchDate.format("yyyy-MM-dd HH:mm:ss")}
 threads: {numThreads}
 target games: {targetGames}
+finished games: {finishedGames}
 hard node limit: {hardNodeLimit}
 soft node limit: {softNodeLimit}
 hash size: {datagenHashSizeMB} MB (shared by both sides of a game, cleared between games)
@@ -136,7 +142,10 @@ root opening position: {rootPosition.fen} (classical)
 opening random plies: {openingRandomPlies}
 score annotation: pawns from the perspective of the side to move
 """,
-  )
+    )
+    moveFile tmpFileName, outDir / fileName
+
+  writeSettings(finishedGames = 0)
 
   echo fmt"Writing datagen games to {outDir}/"
 
@@ -165,25 +174,38 @@ score annotation: pawns from the perspective of the side to move
       ),
     )
 
+  var
+    prevFrameLines = 0
+    lastSettingsUpdate = 0
+
+  proc redraw() =
+    let frame = dashboard.frame()
+    if prevFrameLines > 0:
+      stdout.write "\x1b[" & $prevFrameLines & "F\x1b[J"
+    stdout.write frame & "\n"
+    stdout.flushFile
+    prevFrameLines = frame.splitLines.len
+
   if useDashboard:
-    var prevFrameLines = 0
     stdout.hideCursor
 
-    proc redraw() =
-      let frame = dashboard.frame()
-      if prevFrameLines > 0:
-        stdout.write "\x1b[" & $prevFrameLines & "F\x1b[J"
-      stdout.write frame & "\n"
-      stdout.flushFile
-      prevFrameLines = frame.splitLines.len
-
-    while threads.anyIt(it.running):
+  while threads.anyIt(it.running):
+    if useDashboard:
       redraw()
-      sleep 1000
+
+    let finishedGames = dashboard.numFinishedGames()
+    if finishedGames - lastSettingsUpdate >= settingsUpdateInterval:
+      writeSettings(finishedGames)
+      lastSettingsUpdate = finishedGames
+
+    sleep 1000
+
+  if useDashboard:
     redraw()
     stdout.showCursor
 
   joinThreads threads
+  writeSettings(dashboard.numFinishedGames())
 
   echo fmt"Finished datagen: {dashboard.numFinishedGames()} games written to {outDir}/"
 

@@ -33,7 +33,7 @@ proc pieceValuesAsString*(
 
 when isMainModule:
   import std/os
-  var data: seq[Entry]
+  var data = initTrainingData(tmpDirPrefix = "res/data/tmp_piecevaluecalc_")
   for dir in commandLineParams():
-    data.loadDataDir dir
-  echo pieceValuesAsString(defaultEvalParameters, data)
+    data.addDataDir dir
+  echo pieceValuesAsString(defaultEvalParameters, data.sample(10_000_000))
