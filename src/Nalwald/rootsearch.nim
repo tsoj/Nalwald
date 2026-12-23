@@ -94,12 +94,18 @@ func alphabeta(
   ):
     return 0.Value
 
-  if depth <= 0.Effort:
-    return position.quiesce(state, alpha = alpha, beta = beta, height = height)
-
   let
     us = position.us
     entry = state.hashTable[].get(position.zobristKey)
+
+  if height > 0 and not entry.isEmpty and depth <= entry.depth:
+    if entry.nodeType != cutNode and entry.value <= alpha:
+      return entry.value
+    if entry.nodeType != allNode and entry.value >= beta:
+      return entry.value
+
+  if depth <= 0.Effort:
+    return position.quiesce(state, alpha = alpha, beta = beta, height = height)
 
   var
     alpha = alpha
@@ -165,7 +171,13 @@ func alphabeta(
       bestValue = 0.Value
 
   if bestMove != noMove and not state.shouldStop:
-    state.hashTable[].add(position.zobristKey, bestMove = bestMove)
+    state.hashTable[].add(
+      position.zobristKey,
+      nodeType = nodeType,
+      value = bestValue,
+      depth = depth,
+      bestMove = bestMove,
+    )
 
     if nodeType != allNode:
       state.historyTable.update(position, bestMove, depth)

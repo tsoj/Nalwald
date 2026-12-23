@@ -7,6 +7,9 @@ import std/tables
 type
   HashTableEntry* {.packed.} = object
     zobristKey: ZobristKey
+    nodeType*: NodeType
+    value*: Value
+    depth*: Effort
     bestMove*: Move
 
   HashTable* = object
@@ -14,7 +17,9 @@ type
     hashFullCounter: int64
 
 const
-  noEntry = HashTableEntry(zobristKey: 0, bestMove: noMove)
+  noEntry = HashTableEntry(
+    zobristKey: 0, nodeType: allNode, value: 0.Value, depth: 0.Effort, bestMove: noMove
+  )
   megaByte* = 1024 * 1024
   defaultHashSizeMB* = 16
 
@@ -37,8 +42,21 @@ func newHashTable*(len = 0): HashTable =
 template isEmpty*(entry: HashTableEntry): bool =
   entry == noEntry
 
-func add*(ht: var HashTable, zobristKey: ZobristKey, bestMove: Move) =
-  let entry = HashTableEntry(zobristKey: zobristKey, bestMove: bestMove)
+func add*(
+    ht: var HashTable,
+    zobristKey: ZobristKey,
+    nodeType: NodeType,
+    value: Value,
+    depth: Effort,
+    bestMove: Move,
+) =
+  let entry = HashTableEntry(
+    zobristKey: zobristKey,
+    nodeType: nodeType,
+    value: value,
+    depth: depth,
+    bestMove: bestMove,
+  )
 
   doAssert ht.table.len > 0
   let i = zobristKey mod ht.table.len.ZobristKey
