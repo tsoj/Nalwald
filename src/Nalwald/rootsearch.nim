@@ -70,6 +70,13 @@ func quiesce(
     alpha = standPat
 
   for newPosition, move in position.treeSearchMoveIterator(doQuiets = false):
+    let seeEval = standPat + move.see(position)
+
+    # delta pruning
+    if seeEval + 0.5 * pawn.value < alpha:
+      # return instead of just continue, as later captures must have lower SEE value
+      return bestValue
+
     let value = -newPosition.quiesce(state, alpha = -beta, beta = -alpha, height + 1)
 
     if value > bestValue:
