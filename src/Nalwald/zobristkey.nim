@@ -10,6 +10,7 @@ const
         array[white .. black, array[pawn .. king, array[a1 .. h8, ZobristKey]]]
       sideToMoveBitmasks: array[white .. black, ZobristKey]
       rookSourceBitmasks: array[Square, ZobristKey]
+      enPassantBitmasks: array[Square, ZobristKey]
 
     for color in white .. black:
       for piece in pawn .. king:
@@ -22,19 +23,25 @@ const
     for bitmask in rookSourceBitmasks.mitems:
       bitmask = randState.next()
 
+    for bitmask in enPassantBitmasks.mitems:
+      bitmask = randState.next()
+
     (
       pieces: pieceBitmasks,
       sideToMove: sideToMoveBitmasks,
       rookSource: rookSourceBitmasks,
+      enPassant: enPassantBitmasks,
     )
 
   zobristPieceBitmasks* = allZobristBitmasks.pieces
   zobristSideToMoveBitmasks* = allZobristBitmasks.sideToMove
   rookSourceBitmasks* = allZobristBitmasks.rookSource
+  enPassantBitmasks* = allZobristBitmasks.enPassant
 
 func zobristKey*(position: Position): ZobristKey =
   result =
-    position.enPassantTarget.ZobristKey xor zobristSideToMoveBitmasks[position.us]
+    enPassantBitmasks[position.enPassantTarget] xor
+    zobristSideToMoveBitmasks[position.us]
 
   for color in white .. black:
     for piece in pawn .. king:

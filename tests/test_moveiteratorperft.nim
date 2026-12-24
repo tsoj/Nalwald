@@ -64,7 +64,13 @@ func searchPerft*(position: SearchPos, state: var TestPerftState, depth: int): i
       doAssert bestMove != noMove
 
       if bestMove != noMove:
-        state.hashTable[].add(position.zobristKey, bestMove = bestMove)
+        state.hashTable[].add(
+          position.zobristKey,
+          nodeType = nodeType,
+          value = bestValue,
+          depth = depth.Effort,
+          bestMove = bestMove,
+        )
 
       if nodeType != allNode:
         state.historyTable.update(position, bestMove, depth.Effort)

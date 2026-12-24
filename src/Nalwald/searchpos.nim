@@ -25,7 +25,8 @@ func updatedKey(key: ZobristKey, oldPos, newPos: Position): ZobristKey =
     result xor zobristSideToMoveBitmasks[white] xor zobristSideToMoveBitmasks[black]
 
   result =
-    result xor oldPos.enPassantTarget.ZobristKey xor newPos.enPassantTarget.ZobristKey
+    result xor enPassantBitmasks[oldPos.enPassantTarget] xor
+    enPassantBitmasks[newPos.enPassantTarget]
 
   for color in white .. black:
     for piece in pawn .. king:

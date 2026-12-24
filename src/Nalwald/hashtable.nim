@@ -6,9 +6,8 @@ import std/tables
 
 type
   HashTableEntry* {.packed.} = object
-    zobristKey: ZobristKey
-    nodeType*: NodeType
-    value*: Value
+    # upper zobrist key: [34..63], node type: [32..33], value: [0..31]
+    upperZobristKeyAndNodeTypeAndValue: uint64
     depth*: Effort
     bestMove*: Move
 
@@ -18,10 +17,29 @@ type
 
 const
   noEntry = HashTableEntry(
-    zobristKey: 0, nodeType: allNode, value: 0.Value, depth: 0.Effort, bestMove: noMove
+    upperZobristKeyAndNodeTypeAndValue: 0, depth: 0.Effort, bestMove: noMove
   )
+  valueBits = 32
+  nodeTypeBits = 2
+  valueMask = (1'u64 shl valueBits) - 1
+  nodeTypeMask = (1'u64 shl nodeTypeBits) - 1
+  upperZobristKeyMask = not ((1'u64 shl (valueBits + nodeTypeBits)) - 1)
   megaByte* = 1024 * 1024
   defaultHashSizeMB* = 16
+
+static:
+  doAssert sizeof(HashTableEntry) == 14
+  doAssert sizeof(Value) * 8 == valueBits
+  doAssert NodeType.high.uint64 <= nodeTypeMask
+
+func value*(entry: HashTableEntry): Value =
+  cast[Value]((entry.upperZobristKeyAndNodeTypeAndValue and valueMask).uint32)
+
+func nodeType*(entry: HashTableEntry): NodeType =
+  ((entry.upperZobristKeyAndNodeTypeAndValue shr valueBits) and nodeTypeMask).NodeType
+
+func sameUpperZobristKey(a, b: uint64): bool =
+  (a and upperZobristKeyMask) == (b and upperZobristKeyMask)
 
 func clear*(ht: var HashTable) =
   for entry in ht.table.mitems:
@@ -51,12 +69,15 @@ func add*(
     bestMove: Move,
 ) =
   let entry = HashTableEntry(
-    zobristKey: zobristKey,
-    nodeType: nodeType,
-    value: value,
+    upperZobristKeyAndNodeTypeAndValue:
+      (zobristKey and upperZobristKeyMask) or (nodeType.uint64 shl valueBits) or
+      cast[uint32](value).uint64,
     depth: depth,
     bestMove: bestMove,
   )
+  assert entry.value == value
+  assert entry.nodeType == nodeType
+  assert sameUpperZobristKey(entry.upperZobristKeyAndNodeTypeAndValue, zobristKey)
 
   doAssert ht.table.len > 0
   let i = zobristKey mod ht.table.len.ZobristKey
@@ -67,7 +88,8 @@ func add*(
 func get*(ht: var HashTable, zobristKey: ZobristKey): HashTableEntry =
   doAssert ht.table.len > 0
   let i = zobristKey mod ht.table.len.ZobristKey
-  if not ht.table[i].isEmpty and zobristKey == ht.table[i].zobristKey:
+  if not ht.table[i].isEmpty and
+      sameUpperZobristKey(zobristKey, ht.table[i].upperZobristKeyAndNodeTypeAndValue):
     return ht.table[i]
 
   noEntry
