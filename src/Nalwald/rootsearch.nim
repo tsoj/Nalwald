@@ -157,6 +157,9 @@ func alphabeta(
       if moveCounter >= 2 and newDepth > 0:
         newDepth -= futilityReduction(alpha - staticEval - move.see(position))
 
+        if newDepth <= 0:
+          continue
+
     var value = -newPosition.alphabeta(
       state,
       alpha = -beta,
