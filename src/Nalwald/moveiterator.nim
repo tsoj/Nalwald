@@ -1,6 +1,6 @@
 import nimchess
 
-import searchpos, piecevalues, searchutils, see
+import searchpos, piecevalues, searchutils
 
 iterator treeSearchMoveIterator*(
     pos: SearchPos,
@@ -58,13 +58,13 @@ iterator treeSearchMoveIterator*(
   if pos.isPseudoLegal(hashMove):
     yield (pos.doMove(hashMove), hashMove)
 
-  # mostly winning captures
+  # all captures except pawns captured by bishops or more valuable pieces
   template captureScore(move: Move): float32 =
-    move.see(pos)
+    move.mvvlva(pos)
 
   var captures {.noinit.}: OrderedMoveList
   captures.generateMoves(generateCaptures, captureScore)
-  captures.yieldBestMoves(minScore = -1.5 * pawn.value)
+  captures.yieldBestMoves(minScore = 0.685 * pawn.value)
 
   # quiet moves
   if doQuiets:
@@ -78,5 +78,5 @@ iterator treeSearchMoveIterator*(
     quiets.generateMoves(generateQuiets, quietScore)
     quiets.yieldBestMoves()
 
-  # losing captures
+  # remaining captures
   captures.yieldBestMoves()
