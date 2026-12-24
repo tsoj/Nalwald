@@ -1,6 +1,6 @@
 import nimchess
 
-import searchpos, piecevalues, searchutils
+import searchpos, piecevalues, searchutils, see
 
 iterator treeSearchMoveIterator*(
     pos: SearchPos,
@@ -49,7 +49,7 @@ iterator treeSearchMoveIterator*(
       yield (newPos, move)
 
   template captureScore(move: Move): float32 =
-    move.mvvlva(pos)
+    move.see(pos)
 
   yieldOrderedMoves(generateCaptures, captureScore)
 
