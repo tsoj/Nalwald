@@ -1,13 +1,17 @@
 import std/[atomics, options, sequtils, math]
 import nimchess
 
-import eval, utils, moveiterator, searchpos, types, hashtable, searchutils, piecevalues
+import
+  eval, utils, moveiterator, searchpos, types, hashtable, searchutils, piecevalues, see
 
 export searchpos
 
 func lmrDepth(depth: Effort, moveCounter: int): Effort =
   let halfLife = 35.0
   (depth * halfLife) / (halfLife + moveCounter.float) - 1.0
+
+func futilityReduction(value: Value): Effort =
+  max(0.0, value / (0.8 * pawn.value)).Effort
 
 func nullMoveReduction(depth: Effort): Effort =
   2.0 + depth / 3.0
@@ -134,6 +138,8 @@ func alphabeta(
     lmrMoveCounter = 0
     nodeType = allNode
 
+  let staticEval = position.eval
+
   for newPosition, move in position.treeSearchMoveIterator(
     hashMove = entry.bestMove, historyTable = state.historyTable
   ):
@@ -143,9 +149,13 @@ func alphabeta(
 
     var newDepth = depth
 
-    if not givingCheck and moveCounter >= 4 and not move.isTactical:
-      newDepth = lmrDepth(newDepth, lmrMoveCounter)
-      lmrMoveCounter += 1
+    if not givingCheck:
+      if moveCounter >= 4 and not move.isTactical:
+        newDepth = lmrDepth(newDepth, lmrMoveCounter)
+        lmrMoveCounter += 1
+
+      if moveCounter >= 2 and newDepth > 0:
+        newDepth -= futilityReduction(alpha - staticEval - move.see(position))
 
     var value = -newPosition.alphabeta(
       state,
