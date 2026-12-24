@@ -6,6 +6,17 @@ when withDir(thisDir(), system.fileExists("nimble.paths")):
 import std/strutils
 import src/Nalwald/version
 
+proc nativeFlags(): string =
+  ## What -march=native means on this machine, as explicit flags. On hybrid CPUs this can
+  ## depend on the core, and modules compiled with different CPU features can't be inlined
+  ## into each other. So we ask clang only once, instead of once per module.
+  let args = gorgeEx("clang -march=native -mtune=native -### -c -x c -").output
+    .replace("\"", "").splitWhitespace
+  for i in 0 ..< args.high:
+    if args[i] in ["-target-cpu", "-tune-cpu", "-target-feature"]:
+      result &= " -Xclang " & args[i] & " -Xclang " & args[i + 1]
+  doAssert "-target-cpu" in result, "Couldn't find out the native CPU flags"
+
 # Common flags
 switch("cc", "clang")
 switch("mm", "arc")
@@ -36,7 +47,7 @@ else:
     switch("passC", "-mpopcnt")
 
   when not defined(buildModern) and not defined(buildGeneric):
-    switch("passC", "-march=native -mtune=native")
+    switch("passC", nativeFlags())
 
 var binaryName = projectName()
 when defined(buildRelease):
