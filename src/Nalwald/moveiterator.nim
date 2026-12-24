@@ -59,12 +59,15 @@ iterator treeSearchMoveIterator*(
     yield (pos.doMove(hashMove), hashMove)
 
   # mostly winning captures
+  const badCapturePenalty = 100.0 * pawn.value
+
   template captureScore(move: Move): float32 =
-    move.see(pos)
+    let isBadCapture = move.see(pos) <= -1.5 * pawn.value
+    move.mvvlva(pos) - (if isBadCapture: badCapturePenalty else: 0.0)
 
   var captures {.noinit.}: OrderedMoveList
   captures.generateMoves(generateCaptures, captureScore)
-  captures.yieldBestMoves(minScore = -1.5 * pawn.value)
+  captures.yieldBestMoves(minScore = -badCapturePenalty / 2.0)
 
   # quiet moves
   if doQuiets:
