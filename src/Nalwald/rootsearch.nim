@@ -77,6 +77,10 @@ func quiesce(
       # return instead of just continue, as later captures must have lower SEE value
       return bestValue
 
+    # fail-high delta pruning
+    if seeEval - 0.8 * pawn.value >= beta:
+      return seeEval - 0.8 * pawn.value
+
     let value = -newPosition.quiesce(state, alpha = -beta, beta = -alpha, height + 1)
 
     if value > bestValue:
