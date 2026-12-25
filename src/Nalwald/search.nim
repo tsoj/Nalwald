@@ -1,0 +1,209 @@
+import std/[atomics, math]
+import nimchess
+
+import
+  eval, utils, moveiterator, searchpos, types, hashtable, searchutils, piecevalues, see
+
+func lmrDepth(depth: Effort, moveCounter: int): Effort =
+  let halfLife = 35.0
+  (depth * halfLife) / (halfLife + moveCounter.float) - 1.0
+
+func futilityReduction(value: Value): Effort =
+  max(0.0, value / (0.8 * pawn.value)).Effort
+
+func nullMoveReduction(depth: Effort): Effort =
+  2.0 + depth / 3.0
+
+type SearchState* = object
+  externalStopFlag*: ptr Atomic[bool]
+  hashTable*: ptr HashTable
+  gameHistory*: GameHistory
+  historyTable*: HistoryTable
+  stopTime*: Seconds
+  countedNodes*: int
+  maxNodes*: int
+  bestRootMove*: Move = noMove
+
+func shouldStop*(state: SearchState): bool =
+  if state.countedNodes >= state.maxNodes or
+      ((state.countedNodes mod 2048) == 1107 and secondsSince1970() >= state.stopTime):
+    state.externalStopFlag[].store(true)
+  state.externalStopFlag[].load
+
+func quiesce(
+    position: SearchPos, state: var SearchState, alpha, beta: Value, height: Ply
+): Value =
+  assert alpha < beta
+
+  state.countedNodes += 1
+
+  if state.shouldStop:
+    return -Inf
+
+  if height >= maxPly:
+    return 0.Value
+
+  let standPat = position.eval
+
+  var
+    alpha = alpha
+    bestValue = standPat
+
+  if standPat >= beta:
+    return standPat
+  if standPat > alpha:
+    alpha = standPat
+
+  for newPosition, move in position.treeSearchMoveIterator(doQuiets = false):
+    let seeEval = standPat + move.see(position)
+
+    # delta pruning
+    if seeEval + 0.5 * pawn.value < alpha:
+      # return instead of just continue, as later captures must have lower SEE value
+      return bestValue
+
+    let value = -newPosition.quiesce(state, alpha = -beta, beta = -alpha, height + 1)
+
+    if value > bestValue:
+      bestValue = value
+    if value >= beta:
+      return bestValue
+    if value > alpha:
+      alpha = value
+
+  bestValue
+
+func alphabeta(
+    position: SearchPos,
+    state: var SearchState,
+    alpha, beta: Value,
+    depth: Effort,
+    height: Ply,
+): Value =
+  doAssert alpha < beta, $alpha & ", " & $beta
+
+  state.countedNodes += 1
+
+  if state.shouldStop:
+    return -Inf
+
+  if height > 0 and (
+    height > maxPly or position.insufficientMaterial or position.halfmoveClock >= 100 or
+    state.gameHistory.checkForRepetitionAndAdd(position, height)
+  ):
+    return 0.Value
+
+  let
+    us = position.us
+    entry = state.hashTable[].get(position.zobristKey)
+
+  if height > 0 and not entry.isEmpty and depth <= entry.depth:
+    if entry.nodeType != cutNode and entry.value <= alpha:
+      return entry.value
+    if entry.nodeType != allNode and entry.value >= beta:
+      return entry.value
+
+  if depth <= 0.Effort:
+    return position.quiesce(state, alpha = alpha, beta = beta, height = height)
+
+  let inCheck = position.inCheck(us)
+
+  # null move reduction
+  if height > 0 and (entry.isEmpty or entry.nodeType == cutNode) and not inCheck and
+      (position[king, us] or position[pawn, us]) != position[us]:
+    let value = -position.doNullMove.alphabeta(
+      state,
+      alpha = -beta,
+      beta = nextAbove -beta,
+      depth = depth - nullMoveReduction(depth),
+      height = height + 1,
+    )
+
+    if value >= beta:
+      return value
+
+  var
+    alpha = alpha
+    bestValue = -Inf
+    bestMove = noMove
+    moveCounter = 0
+    lmrMoveCounter = 0
+    nodeType = allNode
+
+  let staticEval = position.eval
+
+  for newPosition, move in position.treeSearchMoveIterator(
+    hashMove = entry.bestMove, historyTable = state.historyTable
+  ):
+    moveCounter += 1
+
+    let givingCheck = newPosition.inCheck(newPosition.us)
+
+    var newDepth = depth
+
+    if not givingCheck:
+      if moveCounter >= 4 and not move.isTactical:
+        newDepth = lmrDepth(newDepth, lmrMoveCounter)
+        lmrMoveCounter += 1
+
+      if moveCounter >= 2 and newDepth > 0:
+        newDepth -= futilityReduction(alpha - staticEval - move.see(position))
+
+    var value = -newPosition.alphabeta(
+      state,
+      alpha = -beta,
+      beta = -alpha,
+      depth = newDepth - 1.Effort,
+      height = height + 1,
+    )
+
+    # re-search with full window and full depth
+    if value > alpha and newDepth < depth:
+      newDepth = depth
+      value = -newPosition.alphabeta(
+        state,
+        alpha = -beta,
+        beta = -alpha,
+        depth = newDepth - 1.Effort,
+        height = height + 1,
+      )
+
+    if value > bestValue:
+      bestValue = value
+      bestMove = move
+
+      if height == 0 and not state.shouldStop:
+        state.bestRootMove = move
+
+    if value > alpha:
+      nodeType = pvNode
+      alpha = value
+
+    if value >= beta:
+      nodeType = cutNode
+      break
+
+  if moveCounter == 0:
+    # checkmate
+    if position.inCheck(us):
+      bestValue = -(height.checkmateValue)
+    # stalemate
+    else:
+      bestValue = 0.Value
+
+  if bestMove != noMove and not state.shouldStop:
+    state.hashTable[].add(
+      position.zobristKey,
+      nodeType = nodeType,
+      value = bestValue,
+      depth = depth,
+      bestMove = bestMove,
+    )
+
+    if nodeType != allNode:
+      state.historyTable.update(position, bestMove, depth)
+
+  return bestValue
+
+func search*(position: SearchPos, state: var SearchState, depth: Effort): Value =
+  position.alphabeta(state, alpha = -Inf, beta = Inf, depth = depth, height = 0)
