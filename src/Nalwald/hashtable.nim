@@ -50,19 +50,20 @@ func add*(
     depth: Effort,
     bestMove: Move,
 ) =
-  let entry = HashTableEntry(
+  doAssert ht.table.len > 0
+
+  let i = zobristKey mod ht.table.len.ZobristKey
+
+  if ht.table[i].isEmpty:
+    ht.hashFullCounter += 1
+
+  ht.table[i] = HashTableEntry(
     zobristKey: zobristKey,
     nodeType: nodeType,
     value: value,
     depth: depth,
     bestMove: bestMove,
   )
-
-  doAssert ht.table.len > 0
-  let i = zobristKey mod ht.table.len.ZobristKey
-  if ht.table[i].isEmpty:
-    ht.hashFullCounter += 1
-  ht.table[i] = entry
 
 func get*(ht: var HashTable, zobristKey: ZobristKey): HashTableEntry =
   doAssert ht.table.len > 0
