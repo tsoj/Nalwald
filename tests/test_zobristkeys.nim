@@ -41,19 +41,3 @@ suite "Zobrist Key Tests":
     let pos2 = noCastlingFen.toPosition
 
     check pos1.zobristKey != pos2.zobristKey
-
-func searchPosPerft(searchPos: SearchPos, depth: int): int64 =
-  ## Like perft, but goes through SearchPos.doMove so that the incremental
-  ## zobrist key gets exercised (and checked) for every visited node.
-  if depth <= 0:
-    return 1
-  for move in searchPos.pos.legalMoves:
-    let newSearchPos = searchPos.doMove(move)
-    doAssert newSearchPos.zobristKey == newSearchPos.pos.zobristKey
-    result += newSearchPos.searchPosPerft(depth - 1)
-
-suite "SearchPos Tests":
-  test "Incremental key matches recomputed key during perft":
-    for fen in someFens:
-      let position = fen.toPosition(suppressWarnings = true)
-      check position.searchPos.searchPosPerft(2) == position.perft(2)

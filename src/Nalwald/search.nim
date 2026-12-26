@@ -17,7 +17,6 @@ func nullMoveReduction(depth: Effort): Effort =
 type SearchState* = object
   externalStopFlag*: ptr Atomic[bool]
   hashTable*: ptr HashTable
-  gameHistory*: GameHistory
   historyTable*: HistoryTable
   stopTime*: Seconds
   countedNodes*: int
@@ -88,8 +87,8 @@ func alphabeta(
     return -Inf
 
   if height > 0 and (
-    height > maxPly or position.insufficientMaterial or position.halfmoveClock >= 100 or
-    state.gameHistory.checkForRepetitionAndAdd(position, height)
+    height >= maxPly or position.insufficientMaterial or position.halfmoveClock >= 100 or
+    position.isRepetition
   ):
     return 0.Value
 
