@@ -13,3 +13,7 @@ when not system.dirExists(thisDir() & "/../vendor/nimchess/tests"):
   quit 1
 
 switch("path", "$projectDir/../vendor/nimchess/tests")
+
+# The main config builds with -d:danger, so we need to enable asserts and out of bound checks again
+switch("assertions", "on")
+switch("checks", "on")

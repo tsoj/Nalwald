@@ -1,7 +1,7 @@
 import std/[options, sequtils]
 import nimchess
 
-import search, utils, searchpos, types, hashtable, searchutils
+import search, utils, searchpos, types, hashtable
 
 export searchpos
 
@@ -25,10 +25,11 @@ proc search*(
     printUciInfo: bool = true,
 ): tuple[bestMove: Move, value: Value, nodes: int, depth: Effort] =
   let
-    position = params.game.currentPosition.searchPos
-    legalMoves = position.legalMoves
     startTime = secondsSince1970()
     (softTime, hardTime) = allocatedTime(params)
+    game = params.game
+    position = game.startPosition.newSearchPos(game.moves)
+    legalMoves = position.legalMoves
 
   doAssert params.searchMoves.allIt(it in legalMoves)
   if params.searchMoves.len == 0:
@@ -37,7 +38,6 @@ proc search*(
   var state = SearchState(
     externalStopFlag: params.stopFlag,
     hashTable: addr hashTable,
-    gameHistory: newGameHistory(params.game),
     stopTime: startTime + hardTime,
     countedNodes: 0,
     maxNodes: params.limit.nodes,

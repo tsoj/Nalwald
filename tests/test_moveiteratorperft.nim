@@ -91,7 +91,7 @@ proc testPerft(maxNodes: int) =
       if trueNumNodes > maxNodes:
         break
 
-      let perftResult = position.searchPos.searchPerft(testPerftState, depth)
+      let perftResult = position.newSearchPos.searchPerft(testPerftState, depth)
       check perftResult == trueNumNodes
 
 suite "Perft Tests with search move iterator":

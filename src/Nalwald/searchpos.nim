@@ -2,9 +2,16 @@ import zobristkey, types
 
 import nimchess
 
-type SearchPos* = object
-  pos*: Position
-  zobristKey*: ZobristKey
+type
+  StackEntry* = object
+    zobristKey*: ZobristKey
+    lastMove*: Move ## noMove when no last move or null move
+
+  SearchPos* {.requiresInit.} = object
+    pos*: Position
+    zobristKey*: ZobristKey
+    stack: ref seq[StackEntry]
+    stackIndex: int
 
 func us*(position: SearchPos): Color =
   position.pos.us
@@ -14,9 +21,6 @@ func halfmoveClock*(position: SearchPos): int =
 
 converter toPosition*(searchPos: SearchPos): lent Position =
   searchPos.pos
-
-func searchPos*(position: Position): SearchPos =
-  SearchPos(pos: position, zobristKey: position.zobristKey)
 
 func updatedKey(key: ZobristKey, oldPos, newPos: Position): ZobristKey =
   result = key
@@ -39,10 +43,47 @@ func updatedKey(key: ZobristKey, oldPos, newPos: Position): ZobristKey =
 
   assert result == newPos.zobristKey
 
+func pushToStack(searchPos: SearchPos, lastMove: Move) =
+  searchPos.stack[searchPos.stackIndex] =
+    StackEntry(zobristKey: searchPos.zobristKey, lastMove: lastMove)
+
+func newSearchPos(prevSearchPos: SearchPos, newPos: Position, move: Move): SearchPos =
+  result = SearchPos(
+    pos: newPos,
+    zobristKey: prevSearchPos.zobristKey.updatedKey(prevSearchPos.pos, newPos),
+    stack: prevSearchPos.stack,
+    stackIndex: prevSearchPos.stackIndex + 1,
+  )
+  result.pushToStack(move)
+
 func doMove*(searchPos: SearchPos, move: Move): SearchPos =
-  result.pos = searchPos.pos.doMove(move)
-  result.zobristKey = searchPos.zobristKey.updatedKey(searchPos.pos, result.pos)
+  searchPos.newSearchPos(searchPos.pos.doMove(move), move)
 
 func doNullMove*(searchPos: SearchPos): SearchPos =
-  result.pos = searchPos.pos.doNullMove
-  result.zobristKey = searchPos.zobristKey.updatedKey(searchPos.pos, result.pos)
+  searchPos.newSearchPos(searchPos.pos.doNullMove, noMove)
+
+func newSearchPos*(startPosition: Position, moves: openArray[Move] = []): SearchPos =
+  ## The position after playing `moves`, with a stack that is large enough to go `maxPly`
+  ## moves deeper.
+  result = SearchPos(
+    pos: startPosition,
+    zobristKey: startPosition.zobristKey,
+    stack: new seq[StackEntry],
+    stackIndex: 0,
+  )
+  result.stack[].setLen(1 + moves.len + maxPly)
+  result.pushToStack(noMove)
+
+  for move in moves:
+    result = result.doMove(move)
+
+func previous*(searchPos: SearchPos, ply: Ply = 1): lent StackEntry =
+  ## The stack entry from `ply` moves ago. The current one is accessed with `ply = 0`.
+  assert ply in 0 .. searchPos.stackIndex
+  searchPos.stack[searchPos.stackIndex - ply]
+
+func isRepetition*(searchPos: SearchPos): bool =
+  for plies in 1 .. min(searchPos.halfmoveClock, searchPos.stackIndex):
+    if searchPos.previous(plies).zobristKey == searchPos.zobristKey:
+      return true
+  false
