@@ -125,7 +125,7 @@ func alphabeta(
   var
     alpha = alpha
     bestValue = -Inf
-    bestMove = noMove
+    bestMove = entry.bestMove
     moveCounter = 0
     lmrMoveCounter = 0
     nodeType = allNode
@@ -170,7 +170,6 @@ func alphabeta(
 
     if value > bestValue:
       bestValue = value
-      bestMove = move
 
       if height == 0 and not state.shouldStop:
         state.bestRootMove = move
@@ -178,6 +177,7 @@ func alphabeta(
     if value > alpha:
       nodeType = pvNode
       alpha = value
+      bestMove = move
 
     if value >= beta:
       nodeType = cutNode
@@ -191,7 +191,7 @@ func alphabeta(
     else:
       bestValue = 0.Value
 
-  if bestMove != noMove and not state.shouldStop:
+  if not state.shouldStop:
     state.hashTable[].add(
       position.zobristKey,
       nodeType = nodeType,
