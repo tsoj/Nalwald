@@ -139,7 +139,9 @@ func alphabeta(
 
     let givingCheck = newPosition.inCheck(newPosition.us)
 
-    var newDepth = depth
+    var
+      newDepth = depth
+      newBeta = beta
 
     if not givingCheck:
       if moveCounter >= 4 and not move.isTactical:
@@ -149,9 +151,12 @@ func alphabeta(
       if moveCounter >= 2 and newDepth > 0:
         newDepth -= futilityReduction(alpha - staticEval - move.see(position))
 
+      if newDepth < depth:
+        newBeta = nextAbove alpha
+
     var value = -newPosition.alphabeta(
       state,
-      alpha = -beta,
+      alpha = -newBeta,
       beta = -alpha,
       depth = newDepth - 1.Effort,
       height = height + 1,
