@@ -83,10 +83,14 @@ func newSearchPos*(
   for move in moves:
     result = result.doMove(move)
 
-func previous*(searchPos: SearchPos, ply: Ply = 1): lent StackEntry =
+func previous*(searchPos: SearchPos, ply: Ply): lent StackEntry =
   ## The stack entry from `ply` moves ago. The current one is accessed with `ply = 0`.
   assert ply in 0 .. searchPos.stackIndex
   searchPos.stack.a[searchPos.stackIndex - ply]
+
+func previousMove*(searchPos: SearchPos, ply: Ply = 0): Move =
+  ## The move from `ply` moves ago. The very last is accessed with `ply = 0`.
+  searchPos.previous(ply).lastMove
 
 func isRepetition*(searchPos: SearchPos): bool =
   for plies in 1 .. min(searchPos.halfmoveClock, searchPos.stackIndex):
