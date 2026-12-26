@@ -109,7 +109,8 @@ func alphabeta(
 
   # null move reduction
   if height > 0 and (entry.isEmpty or entry.nodeType == cutNode) and not inCheck and
-      (position[king, us] or position[pawn, us]) != position[us]:
+      (position[king, us] or position[pawn, us]) != position[us] and
+      position.previousMove() != noMove:
     let value = -position.doNullMove.alphabeta(
       state,
       alpha = -beta,
