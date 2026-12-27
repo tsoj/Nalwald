@@ -168,7 +168,7 @@ func alphabeta(
         state,
         alpha = -beta,
         beta = -alpha,
-        depth = newDepth - 1.Effort,
+        depth = depth - 1.Effort,
         height = height + 1,
       )
 
