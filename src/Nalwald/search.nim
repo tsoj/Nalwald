@@ -210,4 +210,31 @@ func alphabeta(
   return bestValue
 
 func search*(position: SearchPos, state: var SearchState, depth: Effort): Value =
-  position.alphabeta(state, alpha = -Inf, beta = Inf, depth = depth, height = 0)
+  let entry = state.hashTable[].get(position.zobristKey)
+
+  var
+    estimatedValue = if entry.isEmpty: 0.Value else: entry.value
+    alphaOffset = 0.1 * pawn.value
+    betaOffset = 0.1 * pawn.value
+
+  # growing alpha beta window
+  while not state.shouldStop:
+    var
+      alpha = estimatedValue - alphaOffset
+      beta = estimatedValue + betaOffset
+
+    # float checkmate values are too large for the offsets to make a difference
+    if estimatedValue.abs >= valueCheckmate:
+      alpha = -Inf
+      beta = Inf
+
+    result =
+      position.alphabeta(state, alpha = alpha, beta = beta, depth = depth, height = 0)
+
+    estimatedValue = result
+    if result <= alpha:
+      alphaOffset *= 2.0
+    elif result >= beta:
+      betaOffset *= 2.0
+    else:
+      break
