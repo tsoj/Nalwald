@@ -101,6 +101,8 @@ func alphabeta(
       return entry.value
     if entry.nodeType != allNode and entry.value >= beta:
       return entry.value
+    if entry.nodeType == pvNode:
+      return entry.value
 
   if depth <= 0.Effort:
     return position.quiesce(state, alpha = alpha, beta = beta, height = height)
