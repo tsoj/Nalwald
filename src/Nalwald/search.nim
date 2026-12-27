@@ -142,6 +142,7 @@ func alphabeta(
     var
       newDepth = depth
       newBeta = beta
+      newAlpha = alpha
 
     if not givingCheck:
       if moveCounter >= 4 and not move.isTactical:
@@ -151,19 +152,24 @@ func alphabeta(
       if moveCounter >= 2 and newDepth > 0:
         newDepth -= futilityReduction(alpha - staticEval - move.see(position))
 
-    if entry.bestMove != move:
+    # first explore with null window
+    if entry.bestMove == move:
+      if entry.nodeType == cutNode:
+        newAlpha = nextBelow beta
+    else:
       newBeta = nextAbove alpha
 
     var value = -newPosition.alphabeta(
       state,
       alpha = -newBeta,
-      beta = -alpha,
+      beta = -newAlpha,
       depth = newDepth - 1.Effort,
       height = height + 1,
     )
 
     # re-search with full window and full depth
-    if (value > alpha and newDepth < depth) or (value >= newBeta and newBeta < beta):
+    if (value > alpha and newDepth < depth) or (value >= newBeta and newBeta < beta) or
+        (value <= newAlpha and newAlpha > alpha):
       value = -newPosition.alphabeta(
         state,
         alpha = -beta,
