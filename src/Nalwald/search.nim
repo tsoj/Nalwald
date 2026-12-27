@@ -94,13 +94,13 @@ func alphabeta(
 
   let
     us = position.us
-    entry = state.hashTable[].get(position.zobristKey)
+    ttEntry = state.hashTable[].get(position.zobristKey)
 
-  if height > 0 and not entry.isEmpty and depth <= entry.depth:
-    if entry.nodeType != cutNode and entry.value <= alpha:
-      return entry.value
-    if entry.nodeType != allNode and entry.value >= beta:
-      return entry.value
+  if height > 0 and not ttEntry.isEmpty and depth <= ttEntry.depth:
+    if ttEntry.nodeType != cutNode and ttEntry.value <= alpha:
+      return ttEntry.value
+    if ttEntry.nodeType != allNode and ttEntry.value >= beta:
+      return ttEntry.value
 
   if depth <= 0.Effort:
     return position.quiesce(state, alpha = alpha, beta = beta, height = height)
@@ -108,7 +108,7 @@ func alphabeta(
   let inCheck = position.inCheck(us)
 
   # null move reduction
-  if height > 0 and (entry.isEmpty or entry.nodeType == cutNode) and not inCheck and
+  if height > 0 and (ttEntry.isEmpty or ttEntry.nodeType == cutNode) and not inCheck and
       (position[king, us] or position[pawn, us]) != position[us] and
       position.previousMove() != noMove:
     let value = -position.doNullMove.alphabeta(
@@ -125,7 +125,7 @@ func alphabeta(
   var
     alpha = alpha
     bestValue = -Inf
-    bestMove = entry.bestMove
+    bestMove = ttEntry.bestMove
     moveCounter = 0
     lmrMoveCounter = 0
     nodeType = allNode
@@ -133,7 +133,7 @@ func alphabeta(
   let staticEval = position.eval
 
   for newPosition, move in position.treeSearchMoveIterator(
-    hashMove = entry.bestMove, historyTable = state.historyTable
+    hashMove = ttEntry.bestMove, historyTable = state.historyTable
   ):
     moveCounter += 1
 
@@ -210,10 +210,10 @@ func alphabeta(
   return bestValue
 
 func search*(position: SearchPos, state: var SearchState, depth: Effort): Value =
-  let entry = state.hashTable[].get(position.zobristKey)
+  let ttEntry = state.hashTable[].get(position.zobristKey)
 
   var
-    estimatedValue = if entry.isEmpty: 0.Value else: entry.value
+    estimatedValue = if ttEntry.isEmpty: 0.Value else: ttEntry.value
     alphaOffset = 0.1 * pawn.value
     betaOffset = 0.1 * pawn.value
 
