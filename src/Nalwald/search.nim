@@ -108,9 +108,9 @@ func alphabeta(
     # update alpha, beta or return immediatly based on hash table result
     var beta = beta
     if height > 0 and not ttEntry.isEmpty and depth <= ttEntry.depth:
-      if ttEntry.nodeType != allNode:
+      if ttEntry.nodeType == cutNode:
         alpha = max(alpha, ttEntry.value)
-      if ttEntry.nodeType != cutNode:
+      if ttEntry.nodeType == allNode:
         beta = min(beta, ttEntry.value)
 
       if alpha >= beta:
