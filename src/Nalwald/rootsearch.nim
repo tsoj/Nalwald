@@ -15,8 +15,9 @@ func allocatedTime(params: GoParams): tuple[softLimit: Seconds, hardLimit: Secon
     remainingTime =
       params.limit.timeSeconds[us].Seconds +
       params.limit.incSeconds[us].Seconds * estimatedMovesToGo
+
   result.softLimit = remainingTime / estimatedMovesToGo
-  result.hardLimit = remainingTime / 4
+  result.hardLimit = params.limit.timeSeconds[us].Seconds / 2
 
 proc search*(
     params: GoParams,
