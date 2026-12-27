@@ -14,6 +14,9 @@ func futilityReduction(value: Value): Effort =
 func nullMoveReduction(depth: Effort): Effort =
   2.0 + depth / 3.0
 
+func ttReturnMargin(depthDifference: Effort): Value =
+  max(0.0, depthDifference) * (3.0 * pawn.value)
+
 type SearchState* = object
   externalStopFlag*: ptr Atomic[bool]
   hashTable*: ptr HashTable
@@ -96,10 +99,11 @@ func alphabeta(
     us = position.us
     ttEntry = state.hashTable[].get(position.zobristKey)
 
-  if height > 0 and not ttEntry.isEmpty and depth <= ttEntry.depth:
-    if ttEntry.nodeType != cutNode and ttEntry.value <= alpha:
+  if height > 0 and not ttEntry.isEmpty:
+    let margin = ttReturnMargin(depth - ttEntry.depth)
+    if ttEntry.nodeType == allNode and ttEntry.value + margin <= alpha:
       return ttEntry.value
-    if ttEntry.nodeType != allNode and ttEntry.value >= beta:
+    if ttEntry.nodeType == cutNode and ttEntry.value - margin >= beta:
       return ttEntry.value
 
   if depth <= 0.Effort:
