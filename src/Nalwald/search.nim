@@ -151,7 +151,7 @@ func alphabeta(
       if moveCounter >= 2 and newDepth > 0:
         newDepth -= futilityReduction(alpha - staticEval - move.see(position))
 
-    if moveCounter > 1:
+    if entry.bestMove != move:
       newBeta = nextAbove alpha
 
     var value = -newPosition.alphabeta(
