@@ -151,8 +151,8 @@ func alphabeta(
       if moveCounter >= 2 and newDepth > 0:
         newDepth -= futilityReduction(alpha - staticEval - move.see(position))
 
-      if newDepth < depth:
-        newBeta = nextAbove alpha
+    if moveCounter > 1:
+      newBeta = nextAbove alpha
 
     var value = -newPosition.alphabeta(
       state,
@@ -163,7 +163,7 @@ func alphabeta(
     )
 
     # re-search with full window and full depth
-    if value > alpha and newDepth < depth:
+    if (value > alpha and newDepth < depth) or (value >= newBeta and newBeta < beta):
       value = -newPosition.alphabeta(
         state,
         alpha = -beta,
