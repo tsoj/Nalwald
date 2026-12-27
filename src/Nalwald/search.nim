@@ -99,12 +99,27 @@ func alphabeta(
     us = position.us
     ttEntry = state.hashTable[].get(position.zobristKey)
 
-  if height > 0 and not ttEntry.isEmpty:
-    let margin = ttReturnMargin(depth - ttEntry.depth)
-    if ttEntry.nodeType == allNode and ttEntry.value + margin <= alpha:
-      return ttEntry.value
-    if ttEntry.nodeType == cutNode and ttEntry.value - margin >= beta:
-      return ttEntry.value
+  var
+    alpha = alpha
+    bestValue = -Inf
+    bestMove = ttEntry.bestMove
+    moveCounter = 0
+    lmrMoveCounter = 0
+    nodeType = allNode
+
+  let beta = block:
+    var beta = beta
+    # update alpha, beta or return immediatly based on hash table result
+    if height > 0 and not ttEntry.isEmpty:
+      let margin = ttReturnMargin(depth - ttEntry.depth)
+      if ttEntry.nodeType == allNode:
+        beta = min(beta, nextAbove(ttEntry.value + margin))
+      if ttEntry.nodeType == cutNode:
+        alpha = max(alpha, nextBelow(ttEntry.value - margin))
+
+      if alpha >= beta:
+        return alpha
+    beta
 
   if depth <= 0.Effort:
     return position.quiesce(state, alpha = alpha, beta = beta, height = height)
@@ -125,14 +140,6 @@ func alphabeta(
 
     if value >= beta:
       return value
-
-  var
-    alpha = alpha
-    bestValue = -Inf
-    bestMove = ttEntry.bestMove
-    moveCounter = 0
-    lmrMoveCounter = 0
-    nodeType = allNode
 
   let staticEval = position.eval
 
