@@ -96,7 +96,8 @@ func alphabeta(
     us = position.us
     entry = state.hashTable[].get(position.zobristKey)
 
-  if height > 0 and not entry.isEmpty and depth <= entry.depth:
+  if height > 0 and not entry.isEmpty and depth <= entry.depth and
+      entry.nodeType != pvNode:
     if entry.nodeType != cutNode and entry.value <= alpha:
       return entry.value
     if entry.nodeType != allNode and entry.value >= beta:
