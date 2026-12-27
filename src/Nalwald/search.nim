@@ -153,10 +153,9 @@ func alphabeta(
         newDepth -= futilityReduction(alpha - staticEval - move.see(position))
 
     # first explore with null window
-    if entry.bestMove == move:
-      if entry.nodeType == cutNode:
-        newAlpha = nextBelow beta
-    else:
+    if entry.bestMove == move and entry.nodeType == cutNode and entry.value >= beta:
+      newAlpha = nextBelow beta
+    if moveCounter > 1:
       newBeta = nextAbove alpha
 
     var value = -newPosition.alphabeta(
