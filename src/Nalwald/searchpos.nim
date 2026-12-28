@@ -1,4 +1,4 @@
-import zobristkey, types, utils
+import zobristkey, types
 
 import nimchess
 
@@ -13,7 +13,7 @@ type
   SearchPos* {.requiresInit.} = object
     pos*: Position
     zobristKey*: ZobristKey
-    # pawnKey*: ZobristKey
+    pawnKey*: ZobristKey
     stack: ptr PosStack
     stackIndex: int
 
@@ -35,28 +35,13 @@ func previousMove*(searchPos: SearchPos, ply: Ply = 0): Move =
   ## The move from `ply` moves ago. The very last is accessed with `ply = 0`.
   searchPos.previous(ply).lastMove
 
-func updateKey(searchPos: var SearchPos, previous: SearchPos) =
-  alias oldPos = previous.pos
-  alias newPos = searchPos.pos
+func updateKeys(searchPos: var SearchPos, previous: SearchPos) =
+  let changes = keyChanges(previous.pos, searchPos.pos)
+  searchPos.zobristKey = previous.zobristKey xor changes.zobristKey
+  searchPos.pawnKey = previous.pawnKey xor changes.pawnKey
 
-  var key = previous.zobristKey
-
-  key = key xor zobristSideToMoveBitmasks[white] xor zobristSideToMoveBitmasks[black]
-
-  key = key xor oldPos.enPassantTarget.ZobristKey xor newPos.enPassantTarget.ZobristKey
-
-  for color in white .. black:
-    for piece in pawn .. king:
-      for square in oldPos[color, piece] xor newPos[color, piece]:
-        key = key xor zobristPieceBitmasks[color][piece][square]
-
-    for side in queenside .. kingside:
-      key =
-        key xor rookSourceBitmasks[oldPos.rookSource[color][side]] xor
-        rookSourceBitmasks[newPos.rookSource[color][side]]
-
-  assert key == newPos.zobristKey
-  searchPos.zobristKey = key
+  assert searchPos.zobristKey == searchPos.pos.zobristKey
+  assert searchPos.pawnKey == searchPos.pos.pawnKey
 
 func pushToStack(searchPos: SearchPos, lastMove: Move) =
   searchPos.stack.a[searchPos.stackIndex] =
@@ -64,7 +49,7 @@ func pushToStack(searchPos: SearchPos, lastMove: Move) =
 
 func initNextSearchPos(next: var SearchPos, previous: SearchPos, lastMove: Move) =
   assert previous.stack != nil
-  next.updateKey(previous)
+  next.updateKeys(previous)
   next.stack = previous.stack
   next.stackIndex = previous.stackIndex + 1
   next.pushToStack(lastMove)
@@ -87,6 +72,7 @@ func newSearchPos*(
   result = SearchPos(
     pos: startPosition,
     zobristKey: startPosition.zobristKey,
+    pawnKey: startPosition.pawnKey,
     stack: addr stack,
     stackIndex: 0,
   )

@@ -32,14 +32,28 @@ const
   zobristSideToMoveBitmasks* = allZobristBitmasks.sideToMove
   rookSourceBitmasks* = allZobristBitmasks.rookSource
 
-func zobristKey*(position: Position): ZobristKey =
-  result =
-    position.enPassantTarget.ZobristKey xor zobristSideToMoveBitmasks[position.us]
+func keyChanges*(oldPos, newPos: Position): tuple[zobristKey, pawnKey: ZobristKey] =
+  ## Get the zobristKey that, when xor-ed with it, turns the zobristKey
+  ## of `oldPos` into the zobristKey of `newPos`
+  result.zobristKey =
+    zobristSideToMoveBitmasks[oldPos.us] xor zobristSideToMoveBitmasks[newPos.us] xor
+    oldPos.enPassantTarget.ZobristKey xor newPos.enPassantTarget.ZobristKey
 
   for color in white .. black:
     for piece in pawn .. king:
-      for square in position[color, piece]:
-        result = result xor zobristPieceBitmasks[color][piece][square]
+      for square in oldPos[color, piece] xor newPos[color, piece]:
+        let bitmask = zobristPieceBitmasks[color][piece][square]
+        result.zobristKey = result.zobristKey xor bitmask
+        if piece == pawn:
+          result.pawnKey = result.pawnKey xor bitmask
 
     for side in queenside .. kingside:
-      result = result xor rookSourceBitmasks[position.rookSource[color][side]]
+      result.zobristKey =
+        result.zobristKey xor rookSourceBitmasks[oldPos.rookSource[color][side]] xor
+        rookSourceBitmasks[newPos.rookSource[color][side]]
+
+func zobristKey*(position: Position): ZobristKey =
+  keyChanges(default(Position), position).zobristKey
+
+func pawnKey*(position: Position): ZobristKey =
+  keyChanges(default(Position), position).pawnKey

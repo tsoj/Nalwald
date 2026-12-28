@@ -8,16 +8,17 @@ import testdata/examplefens
 
 func searchPosPerft(searchPos: SearchPos, depth: int): int64 =
   ## Like perft, but goes through SearchPos.doMove so that the incremental
-  ## zobrist key gets exercised (and checked) for every visited node.
+  ## zobrist keys get checked.
   if depth <= 0:
     return 1
   for move in searchPos.pos.legalMoves:
     let newSearchPos = searchPos.doMove(move)
     doAssert newSearchPos.zobristKey == newSearchPos.pos.zobristKey
+    doAssert newSearchPos.pawnKey == newSearchPos.pos.pawnKey
     result += newSearchPos.searchPosPerft(depth - 1)
 
 suite "SearchPos Tests":
-  test "Incremental key matches recomputed key during perft":
+  test "Incremental keys match recomputed keys during perft":
     for fen in someFens:
       let position = fen.toPosition(suppressWarnings = true)
       var stack: PosStack
