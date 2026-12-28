@@ -9,7 +9,7 @@ import types
 #!fmt: off
 type SinglePhaseEvalParameters = object
   kingPsqt*: array[white..black,  array[pawn..king, array[a1..h8, array[white..black, array[a1..h8, Value]]]]]
-  pawnPsqt*: array[white..black,  array[pawn..king, array[a1..h8, array[white..black, array[a2..h7, Value]]]]]
+  pawnPsqt*: array[white..black,  array[knight..king, array[a1..h8, array[3, array[a2..h7, array[a2..h7, Value]]]]]]
 #!fmt: on
 
 type EvalParameters* {.requiresInit.} = seq[SinglePhaseEvalParameters]

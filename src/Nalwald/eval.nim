@@ -78,18 +78,23 @@ template addHashed(
     for phase in 0 .. 1:
       evalState.whitePerspectiveScore[phase] += entry.value[phase]
 
-func addPawnPsqt(
+func addPawnPairs(
     evalState: EvalState, pos: Position, color: Color, piece: Piece, square: Square
 ) =
-  for pawnColor in white .. black:
-    for pawnSquare in pos[pawn, pawnColor]:
-      evalState.addValue pawnPsqt[color][piece][square][pawnColor][pawnSquare]
+  for pawnMode, (pawnColor1, pawnColor2) in [
+    (white, white), (black, black), (white, black)
+  ].pairs:
+    for pawnSquare1 in pos[pawn, pawnColor1]:
+      for pawnSquare2 in pos[pawn, pawnColor2]:
+        if pawnColor1 == pawnColor2 and pawnSquare2 > pawnSquare1:
+          continue
+
+        evalState.addValue pawnPsqt[color][piece][square][pawnMode][pawnSquare1][
+          pawnSquare2
+        ]
 
 func evalForWhite(
-    pos: Position,
-    evalState: EvalState,
-    usePawnHash: static bool = false,
-    pawnHashKey: ZobristKey = 0,
+    pos: Position, evalState: EvalState, pawnHashKey: ZobristKey or tuple[] = ()
 ) =
   assert pos.us == white, "White must be the player to move"
 
@@ -100,47 +105,33 @@ func evalForWhite(
           let kingSquare = pos[king, otherColor].toSquare
           evalState.addValue kingPsqt[color][piece][square][otherColor][kingSquare]
 
-        when not usePawnHash:
-          evalState.addPawnPsqt(pos, color, piece, square)
-        else:
-          if piece != pawn:
+        if piece != pawn:
+          when pawnHashKey is ZobristKey:
             let key = pawnHashKey xor zobristPieceBitmasks[color][piece][square]
 
             evalState.addHashed(key, entryState):
-              entryState.addPawnPsqt(pos, color, piece, square)
-
-  when usePawnHash:
-    # Faster if we do all the pawns at once and this way we also don't
-    # have the issues of bad interactions of xoring the pawn key with a pawn zobrist bitmask
-    evalState.addHashed(pawnHashKey, entryState):
-      for color in white .. black:
-        for square in pos[pawn, color]:
-          entryState.addPawnPsqt(pos, color, pawn, square)
+              entryState.addPawnPairs(pos, color, piece, square)
+          else:
+            evalState.addPawnPairs(pos, color, piece, square)
 
 func evalForWhite(
-    pos: Position,
-    params: EvalParameters,
-    usePawnHash: static bool = false,
-    pawnHashKey: ZobristKey = 0,
+    pos: Position, params: EvalParameters, pawnHashKey: ZobristKey or tuple[] = ()
 ): Value =
   assert pos.us == white, "White must be the player to move"
 
   var value = default(array[2, Value])
   let evalValue = EvalValue(params: addr params, whitePerspectiveScore: addr value)
 
-  pos.evalForWhite(evalValue, usePawnHash, pawnHashKey)
+  pos.evalForWhite(evalValue, pawnHashKey)
 
   let phase = pos.gamePhase
   value[1] * phase + value[0] * (1.0 - phase)
 
 func eval*(
-    pos: Position,
-    params: EvalParameters,
-    usePawnHash: static bool = false,
-    pawnHashKey: ZobristKey = 0,
+    pos: Position, params: EvalParameters, pawnHashKey: ZobristKey or tuple[] = ()
 ): Value =
   let pos = if pos.us == black: pos.mirrorVertically else: pos
-  pos.evalForWhite(params, usePawnHash, pawnHashKey)
+  pos.evalForWhite(params, pawnHashKey)
 
 func eval*(pos: Position): Value =
   pos.eval(defaultEvalParameters)
@@ -149,7 +140,6 @@ func eval*(searchPos: SearchPos): Value =
   ## Same as `searchPos.pos.eval`, but faster by using the pawn hash table.
   searchPos.pos.eval(
     defaultEvalParameters,
-    usePawnHash = true,
     # `pawnKey` is only correct before the position gets mirrored for black in `eval`
     # To distinguish if the pawn key is for the mirrored version or for the unmirrored one
     # we xor with the side to move mask
