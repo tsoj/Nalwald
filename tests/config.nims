@@ -17,3 +17,7 @@ switch("path", "$projectDir/../vendor/nimchess/tests")
 # The main config builds with -d:danger, so we need to enable asserts and out of bound checks again
 switch("assertions", "on")
 switch("checks", "on")
+
+# "checks" also makes every float operation that results in infinity an error, but we
+# use infinity on purpose (e.g. as initial alpha and beta, or for having no time limit)
+switch("infChecks", "off")
