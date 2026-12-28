@@ -1,8 +1,17 @@
-import std/[times, strformat, strutils, math]
+import std/[times, strformat, strutils, math, macros]
 
 import types, piecevalues
 
 import nimchess
+
+macro alias*(definition: varargs[untyped]): untyped =
+  ## `alias a = b` makes `a` another name for the expression `b`, like a template
+  definition.expectLen 1
+  definition[0].expectKind nnkExprEqExpr
+  let (name, value) = (definition[0][0], definition[0][1])
+  quote:
+    template `name`(): untyped =
+      `value`
 
 type Seconds* = distinct float
 

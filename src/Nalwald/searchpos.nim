@@ -1,4 +1,4 @@
-import zobristkey, types
+import zobristkey, types, utils
 
 import nimchess
 
@@ -13,6 +13,7 @@ type
   SearchPos* {.requiresInit.} = object
     pos*: Position
     zobristKey*: ZobristKey
+    # pawnKey*: ZobristKey
     stack: ptr PosStack
     stackIndex: int
 
@@ -25,26 +26,37 @@ func halfmoveClock*(position: SearchPos): int =
 converter toPosition*(searchPos: SearchPos): lent Position =
   searchPos.pos
 
-func updatedKey(key: ZobristKey, oldPos, newPos: Position): ZobristKey =
-  result = key
+func previous*(searchPos: SearchPos, ply: Ply): lent StackEntry =
+  ## The stack entry from `ply` moves ago. The current one is accessed with `ply = 0`.
+  assert ply in 0 .. searchPos.stackIndex
+  searchPos.stack.a[searchPos.stackIndex - ply]
 
-  result =
-    result xor zobristSideToMoveBitmasks[white] xor zobristSideToMoveBitmasks[black]
+func previousMove*(searchPos: SearchPos, ply: Ply = 0): Move =
+  ## The move from `ply` moves ago. The very last is accessed with `ply = 0`.
+  searchPos.previous(ply).lastMove
 
-  result =
-    result xor oldPos.enPassantTarget.ZobristKey xor newPos.enPassantTarget.ZobristKey
+func updateKey(searchPos: var SearchPos, previous: SearchPos) =
+  alias oldPos = previous.pos
+  alias newPos = searchPos.pos
+
+  var key = previous.zobristKey
+
+  key = key xor zobristSideToMoveBitmasks[white] xor zobristSideToMoveBitmasks[black]
+
+  key = key xor oldPos.enPassantTarget.ZobristKey xor newPos.enPassantTarget.ZobristKey
 
   for color in white .. black:
     for piece in pawn .. king:
       for square in oldPos[color, piece] xor newPos[color, piece]:
-        result = result xor zobristPieceBitmasks[color][piece][square]
+        key = key xor zobristPieceBitmasks[color][piece][square]
 
     for side in queenside .. kingside:
-      result =
-        result xor rookSourceBitmasks[oldPos.rookSource[color][side]] xor
+      key =
+        key xor rookSourceBitmasks[oldPos.rookSource[color][side]] xor
         rookSourceBitmasks[newPos.rookSource[color][side]]
 
-  assert result == newPos.zobristKey
+  assert key == newPos.zobristKey
+  searchPos.zobristKey = key
 
 func pushToStack(searchPos: SearchPos, lastMove: Move) =
   searchPos.stack.a[searchPos.stackIndex] =
@@ -52,7 +64,7 @@ func pushToStack(searchPos: SearchPos, lastMove: Move) =
 
 func initNextSearchPos(next: var SearchPos, previous: SearchPos, lastMove: Move) =
   assert previous.stack != nil
-  next.zobristKey = previous.zobristKey.updatedKey(previous.pos, next.pos)
+  next.updateKey(previous)
   next.stack = previous.stack
   next.stackIndex = previous.stackIndex + 1
   next.pushToStack(lastMove)
@@ -82,15 +94,6 @@ func newSearchPos*(
 
   for move in moves:
     result = result.doMove(move)
-
-func previous*(searchPos: SearchPos, ply: Ply): lent StackEntry =
-  ## The stack entry from `ply` moves ago. The current one is accessed with `ply = 0`.
-  assert ply in 0 .. searchPos.stackIndex
-  searchPos.stack.a[searchPos.stackIndex - ply]
-
-func previousMove*(searchPos: SearchPos, ply: Ply = 0): Move =
-  ## The move from `ply` moves ago. The very last is accessed with `ply = 0`.
-  searchPos.previous(ply).lastMove
 
 func isRepetition*(searchPos: SearchPos): bool =
   for plies in 1 .. min(searchPos.halfmoveClock, searchPos.stackIndex):
