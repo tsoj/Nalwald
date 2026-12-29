@@ -98,6 +98,13 @@ func alphabeta(
   let
     us = position.us
     ttEntry = state.hashTable[].get(position.zobristKey)
+    inCheck = position.inCheck(us)
+
+  let depth = block:
+    var depth = depth
+    if inCheck and depth <= 0.Effort:
+      depth += 1.Effort
+    depth
 
   if height > 0 and not ttEntry.isEmpty:
     let margin = ttReturnMargin(depth - ttEntry.depth)
@@ -108,8 +115,6 @@ func alphabeta(
 
   if depth <= 0.Effort:
     return position.quiesce(state, alpha = alpha, beta = beta, height = height)
-
-  let inCheck = position.inCheck(us)
 
   # null move reduction
   if height > 0 and (ttEntry.isEmpty or ttEntry.nodeType == cutNode) and not inCheck and
