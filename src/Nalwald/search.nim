@@ -99,6 +99,12 @@ func alphabeta(
     us = position.us
     ttEntry = state.hashTable[].get(position.zobristKey)
 
+  let depth = block:
+    var depth = depth
+    if inCheck and depth <= 0:
+      depth += 1.Ply
+    depth
+
   if height > 0 and not ttEntry.isEmpty:
     let margin = ttReturnMargin(depth - ttEntry.depth)
     if ttEntry.nodeType == allNode and ttEntry.value + margin <= alpha:
