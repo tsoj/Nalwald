@@ -12,9 +12,14 @@ type
     depth*: Effort
     bestMove*: Move
 
+  CountedHashTableEntry = object
+    entry: HashTableEntry
+    lookupCounter: int = 0
+
   HashTable* = object
-    table: seq[HashTableEntry]
+    nonPvNodes: seq[HashTableEntry]
     hashFullCounter: int64
+    pvNodes: Table[ZobristKey, CountedHashTableEntry]
 
 const
   noEntry = HashTableEntry(
@@ -24,12 +29,13 @@ const
   defaultHashSizeMB* = 16
 
 func clear*(ht: var HashTable) =
-  for entry in ht.table.mitems:
+  for entry in ht.nonPvNodes.mitems:
     entry = noEntry
   ht.hashFullCounter = 0
+  ht.pvNodes.clear
 
 func setLen*(ht: var HashTable, newLen: int) =
-  ht.table.setLen(max(newLen, 10))
+  ht.nonPvNodes.setLen(max(newLen, 10))
   ht.clear
 
 func setByteSize*(ht: var HashTable, sizeInBytes: int) =
@@ -37,10 +43,32 @@ func setByteSize*(ht: var HashTable, sizeInBytes: int) =
   ht.setLen numEntries
 
 func newHashTable*(len = 0): HashTable =
-  result.table.setLen(len)
+  result.nonPvNodes.setLen(len)
 
 template isEmpty*(entry: HashTableEntry): bool =
   entry == noEntry
+
+func age*(ht: var HashTable) =
+  var used: Table[ZobristKey, CountedHashTableEntry]
+  for key, entry in ht.pvNodes:
+    if entry.lookupCounter > 0:
+      used[key] = CountedHashTableEntry(entry: entry.entry)
+  ht.pvNodes = used
+
+func addPvNode(ht: var HashTable, entry: HashTableEntry) =
+  ht.pvNodes.withValue(entry.zobristKey, node):
+    if node.entry.depth > entry.depth:
+      return
+  ht.pvNodes[entry.zobristKey] = CountedHashTableEntry(entry: entry, lookupCounter: 1)
+
+func addNonPvNode(ht: var HashTable, entry: HashTableEntry) =
+  doAssert ht.nonPvNodes.len > 0
+  let i = entry.zobristKey mod ht.nonPvNodes.len.ZobristKey
+
+  if ht.nonPvNodes[i].isEmpty:
+    ht.hashFullCounter += 1
+
+  ht.nonPvNodes[i] = entry
 
 func add*(
     ht: var HashTable,
@@ -50,14 +78,7 @@ func add*(
     depth: Effort,
     bestMove: Move,
 ) =
-  doAssert ht.table.len > 0
-
-  let i = zobristKey mod ht.table.len.ZobristKey
-
-  if ht.table[i].isEmpty:
-    ht.hashFullCounter += 1
-
-  ht.table[i] = HashTableEntry(
+  let entry = HashTableEntry(
     zobristKey: zobristKey,
     nodeType: nodeType,
     value: value,
@@ -65,13 +86,22 @@ func add*(
     bestMove: bestMove,
   )
 
+  if nodeType == pvNode:
+    ht.addPvNode(entry)
+  else:
+    ht.addNonPvNode(entry)
+
 func get*(ht: var HashTable, zobristKey: ZobristKey): HashTableEntry =
-  doAssert ht.table.len > 0
-  let i = zobristKey mod ht.table.len.ZobristKey
-  if not ht.table[i].isEmpty and zobristKey == ht.table[i].zobristKey:
-    return ht.table[i]
+  ht.pvNodes.withValue(zobristKey, node):
+    node.lookupCounter += 1
+    return node.entry
+
+  doAssert ht.nonPvNodes.len > 0
+  let i = zobristKey mod ht.nonPvNodes.len.ZobristKey
+  if not ht.nonPvNodes[i].isEmpty and zobristKey == ht.nonPvNodes[i].zobristKey:
+    return ht.nonPvNodes[i]
 
   noEntry
 
 func hashFull*(ht: HashTable): int =
-  (ht.hashFullCounter * 1000) div ht.table.len
+  (ht.hashFullCounter * 1000) div ht.nonPvNodes.len

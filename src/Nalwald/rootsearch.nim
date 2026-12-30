@@ -45,6 +45,8 @@ proc search*(
     maxNodes: params.limit.nodes,
   )
 
+  hashTable.age
+
   const depthStep = 1.0
 
   var
