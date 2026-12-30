@@ -2,7 +2,8 @@ import std/[atomics, math]
 import nimchess
 
 import
-  eval, utils, moveiterator, searchpos, types, hashtable, searchutils, piecevalues, see
+  eval, utils, moveiterator, searchpos, types, hashtable, pvmovestats, searchutils,
+  piecevalues, see
 
 func lmrDepth(depth: Effort, moveCounter: int): Effort =
   let halfLife = 35.0
@@ -138,15 +139,27 @@ func alphabeta(
     moveCounter = 0
     lmrMoveCounter = 0
     nodeType = allNode
+    moveStats: seq[MoveStats]
 
-  let staticEval = position.eval
+  let
+    staticEval = position.eval
+    canBePvNode = nextAbove(alpha) < beta
+    knownOrder =
+      if canBePvNode:
+        state.hashTable.pvMoveStats.get(position.zobristKey).movesByNodes
+      else:
+        @[]
 
   for newPosition, move in position.treeSearchMoveIterator(
-    hashMove = ttEntry.bestMove, historyTable = state.historyTable
+    hashMove = ttEntry.bestMove,
+    historyTable = state.historyTable,
+    knownOrder = knownOrder,
   ):
     moveCounter += 1
 
-    let givingCheck = newPosition.inCheck(newPosition.us)
+    let
+      givingCheck = newPosition.inCheck(newPosition.us)
+      prevNodes = state.countedNodes
 
     var
       newDepth = depth
@@ -173,12 +186,20 @@ func alphabeta(
 
     # re-search with full window and full depth
     if (value > alpha and newDepth < depth) or (value >= newBeta and newBeta < beta):
+      newDepth = depth
       value = -newPosition.alphabeta(
         state,
         alpha = -beta,
         beta = -alpha,
-        depth = depth - 1.Effort,
+        depth = newDepth - 1.Effort,
         height = height + 1,
+      )
+
+    if canBePvNode:
+      moveStats.add MoveStats(
+        move: move,
+        nodes: state.countedNodes - prevNodes,
+        depth: max(0.Effort, newDepth - 1.Effort),
       )
 
     if value > bestValue:
@@ -212,6 +233,9 @@ func alphabeta(
       depth = depth,
       bestMove = bestMove,
     )
+
+    if nodeType == pvNode:
+      state.hashTable.pvMoveStats.add(position.zobristKey, moveStats)
 
     if nodeType != allNode:
       state.historyTable.update(position, bestMove, depth)

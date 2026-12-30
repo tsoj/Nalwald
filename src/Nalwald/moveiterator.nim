@@ -6,11 +6,13 @@ iterator treeSearchMoveIterator*(
     pos: SearchPos,
     hashMove: Move = noMove,
     historyTable: HistoryTable or tuple[] = (),
+    knownOrder: seq[Move] = @[],
     doQuiets: static bool = true,
 ): (SearchPos, Move) =
   ## This iterator is optimized for speed and for good move ordering.
   ## It does not guarantee to list all legal moves and may include
   ## illegal moves that leave our own king in check.
+  ## `knownOrder` must be empty or contain all legal moves.
 
   type OrderedMoveList = object
     moves: array[320, Move]
@@ -58,25 +60,35 @@ iterator treeSearchMoveIterator*(
   if pos.isPseudoLegal(hashMove):
     yield (pos.doMove(hashMove), hashMove)
 
-  # mostly winning captures
-  template captureScore(move: Move): float32 =
-    move.see(pos)
+  if knownOrder.len > 0:
+    for move in knownOrder:
+      if move == hashMove or not pos.isPseudoLegal(move):
+        continue
 
-  var captures {.noinit.}: OrderedMoveList
-  captures.generateMoves(generateCaptures, captureScore)
-  captures.yieldBestMoves(minScore = -1.5 * pawn.value)
+      if pos.leavesKingInCheck(move):
+        continue
 
-  # quiet moves
-  if doQuiets:
-    template quietScore(move: Move): float32 =
-      when historyTable is HistoryTable:
-        historyTable.get(pos, move)
-      else:
-        0.0
+      yield (pos.doMove(move), move)
+  else:
+    # mostly winning captures
+    template captureScore(move: Move): float32 =
+      move.see(pos)
 
-    var quiets {.noinit.}: OrderedMoveList
-    quiets.generateMoves(generateQuiets, quietScore)
-    quiets.yieldBestMoves()
+    var captures {.noinit.}: OrderedMoveList
+    captures.generateMoves(generateCaptures, captureScore)
+    captures.yieldBestMoves(minScore = -1.5 * pawn.value)
 
-  # losing captures
-  captures.yieldBestMoves()
+    # quiet moves
+    if doQuiets:
+      template quietScore(move: Move): float32 =
+        when historyTable is HistoryTable:
+          historyTable.get(pos, move)
+        else:
+          0.0
+
+      var quiets {.noinit.}: OrderedMoveList
+      quiets.generateMoves(generateQuiets, quietScore)
+      quiets.yieldBestMoves()
+
+    # losing captures
+    captures.yieldBestMoves()

@@ -1,4 +1,4 @@
-import types
+import types, pvmovestats
 
 import nimchess
 
@@ -15,6 +15,7 @@ type
   HashTable* = object
     table: seq[HashTableEntry]
     hashFullCounter: int64
+    pvMoveStats*: PvMoveStatsTable
 
 const
   noEntry = HashTableEntry(
@@ -27,6 +28,10 @@ func clear*(ht: var HashTable) =
   for entry in ht.table.mitems:
     entry = noEntry
   ht.hashFullCounter = 0
+  ht.pvMoveStats.clear
+
+func age*(ht: var HashTable) =
+  ht.pvMoveStats.age
 
 func setLen*(ht: var HashTable, newLen: int) =
   ht.table.setLen(max(newLen, 10))

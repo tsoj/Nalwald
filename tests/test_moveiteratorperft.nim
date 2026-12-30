@@ -3,8 +3,10 @@ import unittest
 import nimchess
 
 import
-  Nalwald/
-    [zobristkey, rootsearch, hashtable, searchutils, moveiterator, types, piecevalues]
+  Nalwald/[
+    zobristkey, rootsearch, hashtable, pvmovestats, searchutils, moveiterator, types,
+    piecevalues,
+  ]
 import testdata/examplefens
 import std/random
 
@@ -22,16 +24,26 @@ func searchPerft*(position: SearchPos, state: var TestPerftState, depth: int): i
   if depth <= 0:
     return 1
 
-  let entry = state.hashTable[].get(position.zobristKey)
+  let
+    entry = state.hashTable[].get(position.zobristKey)
+    knownOrder = state.hashTable.pvMoveStats.get(position.zobristKey).movesByNodes
 
   var
     bestMove = noMove
     numLegalMoves = 0
+    moveStats: seq[MoveStats]
 
   for newPosition, move in position.treeSearchMoveIterator(
-    hashMove = entry.bestMove, historyTable = state.historyTable
+    hashMove = entry.bestMove,
+    historyTable = state.historyTable,
+    knownOrder = knownOrder,
   ):
     numLegalMoves += 1
+    moveStats.add MoveStats(
+      move: move,
+      nodes: state.randState.rand(1 .. 1000),
+      depth: state.randState.rand(0 .. depth).Effort,
+    )
 
     if depth == 1:
       result += 1
@@ -74,6 +86,10 @@ func searchPerft*(position: SearchPos, state: var TestPerftState, depth: int): i
 
       if nodeType != allNode:
         state.historyTable.update(position, bestMove, depth.Effort)
+
+  # depth 1 would need too much memory
+  if depth >= 2 and state.randState.rand(1.0) < 0.1:
+    state.hashTable.pvMoveStats.add(position.zobristKey, moveStats)
 
 proc testPerft(maxNodes: int) =
   var
