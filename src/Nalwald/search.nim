@@ -102,8 +102,14 @@ func alphabeta(
 
   let depth = block:
     var depth = depth
+
     if inCheck and depth <= 0.Effort:
       depth += 1.Effort
+
+    # internal iterative reduction
+    if ttEntry.isEmpty and depth >= 4:
+      depth -= 1.Effort
+
     depth
 
   if height > 0 and not ttEntry.isEmpty:
