@@ -49,16 +49,16 @@ template isEmpty*(entry: HashTableEntry): bool =
   entry == noEntry
 
 func age*(ht: var HashTable) =
-  var used: Table[ZobristKey, CountedHashTableEntry]
-  for key, entry in ht.pvNodes:
-    if entry.lookupCounter > 0:
-      used[key] = CountedHashTableEntry(entry: entry.entry)
-  ht.pvNodes = used
+  var deleteQueue: seq[ZobristKey]
+  for key, entry in ht.pvNodes.mpairs:
+    if entry.lookupCounter <= 0:
+      deleteQueue.add(key)
+    else:
+      entry.lookupCounter = 0
+  for key in deleteQueue:
+    ht.pvNodes.del(key)
 
 func addPvNode(ht: var HashTable, entry: HashTableEntry) =
-  ht.pvNodes.withValue(entry.zobristKey, node):
-    if node.entry.depth > entry.depth:
-      return
   ht.pvNodes[entry.zobristKey] = CountedHashTableEntry(entry: entry, lookupCounter: 1)
 
 func addNonPvNode(ht: var HashTable, entry: HashTableEntry) =
@@ -86,7 +86,7 @@ func add*(
     bestMove: bestMove,
   )
 
-  if nodeType == pvNode:
+  if nodeType == pvNode or zobristKey in ht.pvNodes:
     ht.addPvNode(entry)
   else:
     ht.addNonPvNode(entry)
