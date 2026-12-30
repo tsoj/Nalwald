@@ -157,6 +157,9 @@ func alphabeta(
         newDepth = lmrDepth(newDepth, lmrMoveCounter)
         lmrMoveCounter += 1
 
+        if newDepth <= 0:
+          break
+
       if moveCounter >= 2 and newDepth > 0:
         newDepth -= futilityReduction(alpha - staticEval - move.see(position))
 
