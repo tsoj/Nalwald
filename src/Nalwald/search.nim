@@ -131,10 +131,27 @@ func alphabeta(
     if value >= beta:
       return value
 
+  let ttBestMove = block:
+    var bestMove = ttEntry.bestMove
+    if depth >= 6 and bestMove == noMove:
+      discard position.alphabeta(
+        state, alpha = -Inf, beta = Inf, depth = 0.8 * depth - 2.0, height = height
+      )
+      bestMove = state.hashTable[].get(position.zobristKey).bestMove
+    # if ttEntry.bestMove != noMove:
+    #   return position.alphabeta(
+    #     state,
+    #     alpha = -Inf,
+    #     beta = Inf,
+    #     depth = depth,
+    #     height = height,
+    #   )
+    bestMove
+
   var
     alpha = alpha
     bestValue = -Inf
-    bestMove = ttEntry.bestMove
+    bestMove = ttBestMove
     moveCounter = 0
     lmrMoveCounter = 0
     nodeType = allNode
@@ -142,7 +159,7 @@ func alphabeta(
   let staticEval = position.eval
 
   for newPosition, move in position.treeSearchMoveIterator(
-    hashMove = ttEntry.bestMove, historyTable = state.historyTable
+    hashMove = ttBestMove, historyTable = state.historyTable
   ):
     moveCounter += 1
 
