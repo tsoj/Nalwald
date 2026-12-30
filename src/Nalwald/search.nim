@@ -143,9 +143,9 @@ func alphabeta(
 
   let
     staticEval = position.eval
-    canBePvNode = nextAbove(alpha) < beta
+    orderByNodes = depth <= 6.Effort and nextAbove(alpha) < beta
     knownOrder =
-      if canBePvNode:
+      if orderByNodes:
         state.hashTable.pvMoveStats.get(position.zobristKey).movesByNodes
       else:
         @[]
@@ -195,7 +195,7 @@ func alphabeta(
         height = height + 1,
       )
 
-    if canBePvNode:
+    if orderByNodes:
       moveStats.add MoveStats(
         move: move,
         nodes: state.countedNodes - prevNodes,
@@ -234,7 +234,7 @@ func alphabeta(
       bestMove = bestMove,
     )
 
-    if nodeType == pvNode:
+    if orderByNodes and nodeType == pvNode:
       state.hashTable.pvMoveStats.add(position.zobristKey, moveStats)
 
     if nodeType != allNode:
