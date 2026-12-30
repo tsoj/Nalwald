@@ -107,7 +107,7 @@ func alphabeta(
       depth += 1.Effort
 
     # internal iterative reduction
-    if ttEntry.isEmpty and depth >= iirMinDepth():
+    if ttEntry.isEmpty and depth >= 4:
       depth -= 1.Effort
 
     depth
