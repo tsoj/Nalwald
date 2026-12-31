@@ -203,6 +203,8 @@ func alphabeta(
       nodeType = pvNode
       alpha = value
       bestMove = move
+    else:
+      state.historyTable.update(position, move, depth, raisedAlpha = false)
 
     if value >= beta:
       nodeType = cutNode
@@ -226,7 +228,7 @@ func alphabeta(
     )
 
     if nodeType != allNode:
-      state.historyTable.update(position, bestMove, depth)
+      state.historyTable.update(position, bestMove, depth, raisedAlpha = true)
 
   return bestValue
 

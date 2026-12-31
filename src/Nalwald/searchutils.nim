@@ -19,7 +19,13 @@ func halve(table: var HistoryArray, color: Color) =
     for square in a1 .. h8:
       table[color][piece][square] /= 2.0
 
-func update*(historyTable: var HistoryTable, pos: Position, move: Move, depth: Effort) =
+func update*(
+    historyTable: var HistoryTable,
+    pos: Position,
+    move: Move,
+    depth: Effort,
+    raisedAlpha: bool,
+) =
   if move.isTactical:
     return
 
@@ -38,7 +44,7 @@ func update*(historyTable: var HistoryTable, pos: Position, move: Move, depth: E
     if entry.abs >= maxHistoryTableValue:
       table.halve(color)
 
-  let addition = depth ^ 2
+  let addition = (if raisedAlpha: 1.0 else: -1.0 / 24.0) * depth ^ 2
 
   historyTable.table.add(addition)
 
