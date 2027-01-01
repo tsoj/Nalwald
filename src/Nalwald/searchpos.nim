@@ -33,7 +33,11 @@ func previous*(searchPos: SearchPos, ply: Ply): lent StackEntry =
 
 func previousMove*(searchPos: SearchPos, ply: Ply = 0): Move =
   ## The move from `ply` moves ago. The very last is accessed with `ply = 0`.
-  searchPos.previous(ply).lastMove
+  ## Returns noMove if there is no such move.
+  if ply <= searchPos.stackIndex:
+    searchPos.previous(ply).lastMove
+  else:
+    noMove
 
 func updateKeys(searchPos: var SearchPos, previous: SearchPos) =
   let changes = keyChanges(previous.pos, searchPos.pos)

@@ -9,14 +9,16 @@ type
   HistoryTable* {.requiresInit.} = object
     table: HistoryArray
     counterTable: ref array[pawn .. king, array[a1 .. h8, HistoryArray]]
+    followUpTable: ref array[pawn .. king, array[a1 .. h8, HistoryArray]]
 
 const maxHistoryTableValue = 135000.0
 
 func newHistoryTable*(): HistoryTable =
   HistoryTable(
     table: default(HistoryArray),
-    # allocating this on the heap, as it is too big for the stack
+    # allocating these on the heap, as they are too big for the stack
     counterTable: new array[pawn .. king, array[a1 .. h8, HistoryArray]],
+    followUpTable: new array[pawn .. king, array[a1 .. h8, HistoryArray]],
   )
 
 func halve(table: var HistoryArray, color: Color) =
@@ -38,9 +40,11 @@ func update*(
     moved = move.moved
     color = pos.us
     previous = pos.previousMove
+    ourPrevious = pos.previousMove(1)
 
   doAssert moved in pawn .. king, "Is move a noMove? " & $(move == noMove)
   doAssert historyTable.counterTable != nil
+  doAssert historyTable.followUpTable != nil
 
   func add(table: var HistoryArray, addition: float) =
     template entry(): auto =
@@ -61,10 +65,16 @@ func update*(
   if previous.moved in pawn .. king and previous.target in a1 .. h8:
     historyTable.counterTable[][previous.moved][previous.target].add(addition * 85.0)
 
+  if ourPrevious.moved in pawn .. king and ourPrevious.target in a1 .. h8:
+    historyTable.followUpTable[][ourPrevious.moved][ourPrevious.target].add(
+      addition * 40.0
+    )
+
 func get*(historyTable: HistoryTable, pos: SearchPos, move: Move): -1.0 .. 1.0 =
   let
     moved = move.moved
     previous = pos.previousMove
+    ourPrevious = pos.previousMove(1)
 
   var sum = historyTable.table[pos.us][moved][move.target]
 
@@ -74,7 +84,13 @@ func get*(historyTable: HistoryTable, pos: SearchPos, move: Move): -1.0 .. 1.0 =
         move.target
       ]
 
-  sum / (2 * maxHistoryTableValue)
+  if ourPrevious.moved in pawn .. king and ourPrevious.target in a1 .. h8:
+    sum +=
+      historyTable.followUpTable[][ourPrevious.moved][ourPrevious.target][pos.us][moved][
+        move.target
+      ]
+
+  sum / (3 * maxHistoryTableValue)
 
 #-------------- killer heuristic --------------#
 
