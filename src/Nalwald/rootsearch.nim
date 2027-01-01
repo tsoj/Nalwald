@@ -1,7 +1,7 @@
 import std/[options, sequtils]
 import nimchess
 
-import search, utils, searchpos, types, hashtable
+import search, utils, searchpos, types, hashtable, searchutils
 
 export searchpos
 
@@ -40,6 +40,7 @@ proc search*(
   var state = SearchState(
     externalStopFlag: params.stopFlag,
     hashTable: addr hashTable,
+    historyTable: newHistoryTable(),
     stopTime: startTime + hardTime,
     countedNodes: 0,
     maxNodes: params.limit.nodes,

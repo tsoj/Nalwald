@@ -1,18 +1,23 @@
 import std/math
-import types, piecevalues
+import types, piecevalues, searchpos
 import nimchess
 
 #-------------- history heuristic --------------#
 
 type
   HistoryArray = array[white .. black, array[pawn .. king, array[a1 .. h8, float]]]
-  HistoryTable* = object
+  HistoryTable* {.requiresInit.} = object
     table: HistoryArray
+    counterTable: ref array[pawn .. king, array[a1 .. h8, HistoryArray]]
 
 const maxHistoryTableValue = 135000.0
 
 func newHistoryTable*(): HistoryTable =
-  result = default(HistoryTable)
+  HistoryTable(
+    table: default(HistoryArray),
+    # allocating this on the heap, as it is too big for the stack
+    counterTable: new array[pawn .. king, array[a1 .. h8, HistoryArray]],
+  )
 
 func halve(table: var HistoryArray, color: Color) =
   for piece in pawn .. king:
@@ -21,7 +26,7 @@ func halve(table: var HistoryArray, color: Color) =
 
 func update*(
     historyTable: var HistoryTable,
-    pos: Position,
+    pos: SearchPos,
     move: Move,
     depth: Effort,
     raisedAlpha: bool,
@@ -30,10 +35,12 @@ func update*(
     return
 
   let
-    moved = move.moved(pos)
+    moved = move.moved
     color = pos.us
+    previous = pos.previousMove
 
   doAssert moved in pawn .. king, "Is move a noMove? " & $(move == noMove)
+  doAssert historyTable.counterTable != nil
 
   func add(table: var HistoryArray, addition: float) =
     template entry(): auto =
@@ -48,12 +55,25 @@ func update*(
 
   historyTable.table.add(addition)
 
-func get*(historyTable: HistoryTable, pos: Position, move: Move): -1.0 .. 1.0 =
-  let moved = move.moved(pos)
-  historyTable.table[pos.us][moved][move.target] / maxHistoryTableValue
+  if previous.moved in pawn .. king and previous.target in a1 .. h8:
+    historyTable.counterTable[][previous.moved][previous.target].add(addition * 85.0)
+
+func get*(historyTable: HistoryTable, pos: SearchPos, move: Move): -1.0 .. 1.0 =
+  let
+    moved = move.moved
+    previous = pos.previousMove
+
+  var sum = historyTable.table[pos.us][moved][move.target]
+
+  if previous.moved in pawn .. king and previous.target in a1 .. h8:
+    sum +=
+      historyTable.counterTable[][previous.moved][previous.target][pos.us][moved][
+        move.target
+      ]
+
+  sum / (2 * maxHistoryTableValue)
 
 #-------------- other stuff --------------#
 
-func mvvlva*(move: Move, pos: Position): Value =
-  move.captured(pos).value + move.promoted.value -
-    min(queen.value, move.moved(pos).value) / 10.0
+func mvvlva*(move: Move): Value =
+  move.captured.value + move.promoted.value - min(queen.value, move.moved.value) / 10.0
