@@ -22,6 +22,7 @@ type SearchState* = object
   hashTable*: ptr HashTable
   historyTable*: HistoryTable
   killerTable*: KillerTable
+  corrHistory*: CorrHistory
   stopTime*: Seconds
   countedNodes*: int
   maxNodes*: int
@@ -46,7 +47,7 @@ func quiesce(
   if height >= maxPly:
     return 0.Value
 
-  let standPat = position.eval
+  let standPat = state.corrHistory.getCorrEval(position, rawEval = position.eval)
 
   var
     alpha = alpha
@@ -146,7 +147,9 @@ func alphabeta(
     lmrMoveCounter = 0
     nodeType = allNode
 
-  let staticEval = position.eval
+  let
+    rawEval = position.eval
+    staticEval = state.corrHistory.getCorrEval(position, rawEval = rawEval)
 
   for newPosition, move in position.treeSearchMoveIterator(
     hashMove = ttEntry.bestMove,
@@ -233,6 +236,15 @@ func alphabeta(
     if nodeType != allNode:
       state.historyTable.update(position, bestMove, depth, raisedAlpha = true)
       state.killerTable.update(height, bestMove)
+
+    if moveCounter > 0 and not bestMove.isTactical:
+      state.corrHistory.update(
+        position,
+        rawEval = rawEval,
+        searchEval = bestValue,
+        nodeType = nodeType,
+        depth = depth,
+      )
 
   return bestValue
 

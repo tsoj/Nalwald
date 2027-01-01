@@ -2,6 +2,41 @@ import std/math
 import types, piecevalues, searchpos
 import nimchess
 
+#-------------- correction heuristic --------------#
+
+type CorrHistory* = seq[array[white .. black, float]]
+
+func newCorrHistory*(): CorrHistory =
+  newSeq[array[white .. black, float]](65536)
+
+func update*(
+    corrHistory: var CorrHistory,
+    pos: SearchPos,
+    rawEval: Value,
+    searchEval: Value,
+    nodeType: NodeType,
+    depth: Effort,
+) =
+  if (nodeType == allNode and searchEval >= rawEval) or
+      (nodeType == cutNode and searchEval <= rawEval) or searchEval.abs >= valueCheckmate or
+      pos.inCheck(pos.us):
+    return
+
+  let
+    index = pos.pawnKey mod corrHistory.len.ZobristKey
+    weight = min(depth + 1.0, 16.0)
+    decay = 1.0 - weight / 256.0
+
+  template entry(): auto =
+    corrHistory[index][pos.us]
+
+  entry *= decay
+  entry += (1.0 - decay) * (searchEval - rawEval)
+
+func getCorrEval*(corrHistory: CorrHistory, pos: SearchPos, rawEval: Value): Value =
+  let index = pos.pawnKey mod corrHistory.len.ZobristKey
+  rawEval + corrHistory[index][pos.us] / 2.0
+
 #-------------- history heuristic --------------#
 
 type
