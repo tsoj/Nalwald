@@ -147,9 +147,7 @@ func alphabeta(
     lmrMoveCounter = 0
     nodeType = allNode
 
-  let
-    rawEval = position.eval
-    staticEval = state.corrHistory.getCorrEval(position, rawEval = rawEval)
+  let staticEval = state.corrHistory.getCorrEval(position, rawEval = position.eval)
 
   for newPosition, move in position.treeSearchMoveIterator(
     hashMove = ttEntry.bestMove,
@@ -240,7 +238,7 @@ func alphabeta(
     if moveCounter > 0 and not bestMove.isTactical:
       state.corrHistory.update(
         position,
-        rawEval = rawEval,
+        staticEval = staticEval,
         searchEval = bestValue,
         nodeType = nodeType,
         depth = depth,

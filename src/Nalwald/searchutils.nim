@@ -12,14 +12,14 @@ func newCorrHistory*(): CorrHistory =
 func update*(
     corrHistory: var CorrHistory,
     pos: SearchPos,
-    rawEval: Value,
+    staticEval: Value,
     searchEval: Value,
     nodeType: NodeType,
     depth: Effort,
 ) =
-  if (nodeType == allNode and searchEval >= rawEval) or
-      (nodeType == cutNode and searchEval <= rawEval) or searchEval.abs >= valueCheckmate or
-      pos.inCheck(pos.us):
+  if (nodeType == allNode and searchEval >= staticEval) or
+      (nodeType == cutNode and searchEval <= staticEval) or
+      searchEval.abs >= valueCheckmate or pos.inCheck(pos.us):
     return
 
   let
@@ -31,7 +31,7 @@ func update*(
     corrHistory[index][pos.us]
 
   entry *= decay
-  entry += (1.0 - decay) * (searchEval - rawEval)
+  entry += (1.0 - decay) * (searchEval - staticEval)
 
 func getCorrEval*(corrHistory: CorrHistory, pos: SearchPos, rawEval: Value): Value =
   let index = pos.pawnKey mod corrHistory.len.ZobristKey
