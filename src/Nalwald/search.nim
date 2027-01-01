@@ -21,6 +21,7 @@ type SearchState* = object
   externalStopFlag*: ptr Atomic[bool]
   hashTable*: ptr HashTable
   historyTable*: HistoryTable
+  killerTable*: KillerTable
   stopTime*: Seconds
   countedNodes*: int
   maxNodes*: int
@@ -148,7 +149,9 @@ func alphabeta(
   let staticEval = position.eval
 
   for newPosition, move in position.treeSearchMoveIterator(
-    hashMove = ttEntry.bestMove, historyTable = state.historyTable
+    hashMove = ttEntry.bestMove,
+    historyTable = state.historyTable,
+    killer = state.killerTable.get(height),
   ):
     moveCounter += 1
 
@@ -229,6 +232,7 @@ func alphabeta(
 
     if nodeType != allNode:
       state.historyTable.update(position, bestMove, depth, raisedAlpha = true)
+      state.killerTable.update(height, bestMove)
 
   return bestValue
 
