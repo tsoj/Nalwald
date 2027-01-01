@@ -46,6 +46,9 @@ func update*(
     template entry(): auto =
       table[color][moved][move.target]
 
+    if (entry >= 0) != (addition >= 0):
+      entry *= 0.949
+
     entry = clamp(entry + addition, -maxHistoryTableValue, maxHistoryTableValue)
 
     if entry.abs >= maxHistoryTableValue:
