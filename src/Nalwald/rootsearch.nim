@@ -41,6 +41,7 @@ proc search*(
     externalStopFlag: params.stopFlag,
     hashTable: addr hashTable,
     historyTable: newHistoryTable(),
+    corrHistory: newCorrHistory(),
     stopTime: startTime + hardTime,
     countedNodes: 0,
     maxNodes: params.limit.nodes,
