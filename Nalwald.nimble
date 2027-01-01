@@ -11,7 +11,7 @@ binDir = "bin"
 # Dependencies
 
 requires "nim >= 2.2.8"
-requires "nimchess == 0.10.4"
+requires "nimchess == 0.11.0"
 requires "https://github.com/tsoj/nim_zstd#2510a0b"
 
 # Tasks

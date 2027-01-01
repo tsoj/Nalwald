@@ -43,10 +43,10 @@ func see*(move: Move, position: Position): Value =
     us = position.us
     enemy = position.enemy
     target = move.target
-    moved = move.moved(position)
+    moved = move.moved
     promoted = move.promoted
 
-  result = move.captured(position).value
+  result = move.captured.value
 
   var
     position = position

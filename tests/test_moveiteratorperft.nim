@@ -73,7 +73,7 @@ func searchPerft*(position: SearchPos, state: var TestPerftState, depth: int): i
         )
 
       if nodeType != allNode:
-        state.historyTable.update(position, bestMove, depth.Effort)
+        state.historyTable.update(position, bestMove, depth.Effort, raisedAlpha = true)
 
 proc testPerft(maxNodes: int) =
   var
