@@ -13,12 +13,15 @@ const maxNumPerftNodes {.intdefine.} = int.high
 type TestPerftState = object
   hashTable: ptr HashTable
   historyTable: HistoryTable
+  killerTable: KillerTable
   randState = initRand(0)
 
 func newTestPerftState*(hashTable: ptr HashTable): TestPerftState =
   TestPerftState(hashTable: hashTable, historyTable: newHistoryTable())
 
-func searchPerft*(position: SearchPos, state: var TestPerftState, depth: int): int64 =
+func searchPerft*(
+    position: SearchPos, state: var TestPerftState, depth: int, height: Ply
+): int64 =
   if depth <= 0:
     return 1
 
@@ -29,14 +32,16 @@ func searchPerft*(position: SearchPos, state: var TestPerftState, depth: int): i
     numLegalMoves = 0
 
   for newPosition, move in position.treeSearchMoveIterator(
-    hashMove = entry.bestMove, historyTable = state.historyTable
+    hashMove = entry.bestMove,
+    historyTable = state.historyTable,
+    killer = state.killerTable.get(height),
   ):
     numLegalMoves += 1
 
     if depth == 1:
       result += 1
     else:
-      result += newPosition.searchPerft(state, depth - 1)
+      result += newPosition.searchPerft(state, depth - 1, height + 1)
 
     # Test all the search utils
     let bestValue =
@@ -74,6 +79,7 @@ func searchPerft*(position: SearchPos, state: var TestPerftState, depth: int): i
 
       if nodeType != allNode:
         state.historyTable.update(position, bestMove, depth.Effort, raisedAlpha = true)
+        state.killerTable.update(height, bestMove)
 
 proc testPerft(maxNodes: int) =
   var
@@ -92,7 +98,8 @@ proc testPerft(maxNodes: int) =
         break
 
       var stack: PosStack
-      let perftResult = position.newSearchPos(stack).searchPerft(testPerftState, depth)
+      let perftResult =
+        position.newSearchPos(stack).searchPerft(testPerftState, depth, height = 0)
       check perftResult == trueNumNodes
 
 suite "Perft Tests with search move iterator":

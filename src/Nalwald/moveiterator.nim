@@ -6,6 +6,7 @@ iterator treeSearchMoveIterator*(
     pos: SearchPos,
     hashMove: Move = noMove,
     historyTable: HistoryTable or tuple[] = (),
+    killer: Move = noMove,
     doQuiets: static bool = true,
 ): (SearchPos, Move) =
   ## This iterator is optimized for speed and for good move ordering.
@@ -44,7 +45,7 @@ iterator treeSearchMoveIterator*(
       let move = moveList.moves[bestIndex]
       moveList.scores[bestIndex] = -Inf
 
-      if move == hashMove:
+      if move in [hashMove, killer]:
         continue
 
       if pos.leavesKingInCheck(move):
@@ -65,6 +66,12 @@ iterator treeSearchMoveIterator*(
   var captures {.noinit.}: OrderedMoveList
   captures.generateMoves(generateCaptures, captureScore)
   captures.yieldBestMoves(minScore = -1.5 * pawn.value)
+
+  # killers
+  if doQuiets:
+    if pos.isPseudoLegal(killer) and killer != hashMove and
+        not pos.leavesKingInCheck(killer):
+      yield (pos.doMove(killer), killer)
 
   # quiet moves
   if doQuiets:

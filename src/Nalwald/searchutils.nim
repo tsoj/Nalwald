@@ -73,6 +73,20 @@ func get*(historyTable: HistoryTable, pos: SearchPos, move: Move): -1.0 .. 1.0 =
 
   sum / (2 * maxHistoryTableValue)
 
+#-------------- killer heuristic --------------#
+
+type KillerTable* = object
+  table: array[0 .. maxPly, Move]
+
+func update*(killerTable: var KillerTable, height: Ply, move: Move) =
+  if move.isTactical:
+    return
+
+  killerTable.table[height] = move
+
+func get*(killerTable: KillerTable, height: Ply): Move =
+  killerTable.table[height]
+
 #-------------- other stuff --------------#
 
 func mvvlva*(move: Move): Value =
