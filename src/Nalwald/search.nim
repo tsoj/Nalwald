@@ -124,6 +124,10 @@ func alphabeta(
   if depth <= 0.Effort:
     return position.quiesce(state, alpha = alpha, beta = beta, height = height)
 
+  let
+    rawEval = position.eval
+    staticEval = state.corrHistory.getCorrEval(position, rawEval = rawEval)
+
   if nextAbove(alpha) == beta and not inCheck and
       staticEval - 0.9 * pawn.value * max(0.0, depth - 1.0).Value >= beta:
     return staticEval
@@ -150,10 +154,6 @@ func alphabeta(
     moveCounter = 0
     lmrMoveCounter = 0
     nodeType = allNode
-
-  let
-    rawEval = position.eval
-    staticEval = state.corrHistory.getCorrEval(position, rawEval = rawEval)
 
   for newPosition, move in position.treeSearchMoveIterator(
     hashMove = ttEntry.bestMove,
