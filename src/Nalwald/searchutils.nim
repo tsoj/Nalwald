@@ -35,7 +35,7 @@ func update*(
 
 func getCorrEval*(corrHistory: CorrHistory, pos: SearchPos, rawEval: Value): Value =
   let index = pos.pawnKey mod corrHistory.len.ZobristKey
-  rawEval + corrHistory[index][pos.us] / 2.0
+  rawEval + corrHistory[index][pos.us]
 
 #-------------- history heuristic --------------#
 
